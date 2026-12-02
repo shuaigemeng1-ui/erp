@@ -1,0 +1,4 @@
+# HA 镜像依赖；migration/本地集成测试也可在宿主机安装：
+#   pip install -r deploy/gateway/ha/requirements.txt
+-r ../../../gateway/requirements.txt
+psycopg[binary]==3.3.9

@@ -1,0 +1,4 @@
+# Keep deploy/registry directory tracked for optional htpasswd auth file.
+# Generate credentials locally (never commit):
+#   docker run --rm --entrypoint htpasswd httpd:2-alpine -Bbn <user> '<password>' > deploy/registry/htpasswd
+#   chmod 600 deploy/registry/htpasswd

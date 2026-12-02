@@ -1,0 +1,30 @@
+# ProxySQL 连接复用 Sidecar 模板（接入 ERP backend 内网，配合主编排多副本扩容）
+# 用法：
+#   cp deploy/proxysql/proxysql.cnf.example deploy/proxysql/proxysql.cnf
+#   docker compose -f deploy/docker-compose.yml -f deploy/proxysql/docker-compose.proxysql.yml up -d proxysql
+
+services:
+  proxysql:
+    image: proxysql/proxysql:2.6.4
+    restart: unless-stopped
+    volumes:
+      - ./proxysql.cnf:/etc/proxysql.cnf:ro
+      - proxysql_data:/var/lib/proxysql
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin -h 127.0.0.1 -P 6033 ping >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    mem_limit: ${PROXYSQL_MEM_LIMIT:-128m}
+
+volumes:
+  proxysql_data:
+    name: ${COMPOSE_PROJECT_NAME:-ventasync}_proxysql_data
+
+networks:
+  backend:
+    external: true
+    name: ${ERP_BACKEND_NETWORK:-ventasync_backend}

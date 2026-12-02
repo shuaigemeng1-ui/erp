@@ -1,0 +1,70 @@
+groups:
+  - name: erp-api-slo
+    rules:
+      - alert: ErpApiDown
+        expr: up{job="erp-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ERP API 抓取不可达 ({{ $labels.instance }})"
+          description: "Prometheus 连续 1 分钟无法抓取 erp-api /metrics。"
+
+      - alert: ErpHigh5xxRate
+        expr: |
+          (
+            sum(rate(erp_http_request_errors_total[5m]))
+            /
+            clamp_min(sum(rate(erp_http_requests_total[5m])), 0.001)
+          ) > 0.02
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ERP API 5xx 错误率超过 2%"
+          description: "最近 5 分钟 5xx 占比达到 {{ $value | humanizePercentage }}。"
+
+      - alert: ErpHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(erp_http_request_duration_seconds_bucket[5m]))
+          ) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ERP API P95 延迟超过 1s"
+          description: "全局 HTTP P95 响应耗时 {{ $value | printf \"%.2f\" }}s。"
+
+      - alert: ErpDbPoolSaturation
+        expr: |
+          (
+            erp_db_pool_checkedout / clamp_min(erp_db_pool_size, 1)
+          ) > 0.85
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "数据库连接池占用超过 85% ({{ $labels.pool }})"
+          description: "连接池 {{ $labels.pool }} checkedout 比率达到 {{ $value | humanizePercentage }}。"
+
+  - name: erp-gateway-slo
+    rules:
+      - alert: ErpGatewayDown
+        expr: up{job="erp-gateway"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ERP 集成网关抓取不可达"
+          description: "Prometheus 连续 1 分钟无法抓取 erp-gateway /metrics。"
+
+      - alert: ErpGatewayDeadWebhooks
+        expr: erp_gateway_webhook_events{status="dead"} > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "网关存在死信 Webhook 事件"
+          description: "当前 dead 队列数量为 {{ $value }}，请排查租户中继或重放队列。"

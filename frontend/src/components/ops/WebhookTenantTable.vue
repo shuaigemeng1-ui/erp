@@ -1,0 +1,216 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { OpsWebhookStoreMetrics, OpsWebhookTenantMetrics } from '@/types/ops'
+import { formatDateTime } from '@/utils/format'
+
+const props = defineProps<{
+  tenants: OpsWebhookTenantMetrics[]
+  notes: string[]
+}>()
+
+interface DrillRow {
+  key: string
+  tenant_id: string
+  tenant_name: string
+  instance_name: string
+  store_id: string
+  store_name: string
+  external_store_id: string
+  events_received: number
+  events_pending: number
+  orders_pending: number
+  oldest_pending_age_seconds: number | null
+  orders_written: number
+  refresh_completed: number
+  orders_dead: number
+  refresh_success_rate: number | null
+  end_to_end_p95_ms: number | null
+  backfill_watermark: string | null
+  error: string
+}
+
+function formatCount(value?: number | null): string {
+  if (value === null || value === undefined) return '-'
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed.toLocaleString('zh-CN') : '-'
+}
+
+function formatPercent(value?: number | null): string {
+  if (value === null || value === undefined) return '-'
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? `${(parsed * 100).toFixed(1)}%` : '-'
+}
+
+function formatMs(value?: number | null): string {
+  if (value === null || value === undefined) return '-'
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? `${parsed.toFixed(0)} ms` : '-'
+}
+
+function formatAge(value?: number | null): string {
+  if (value === null || value === undefined) return '-'
+  const seconds = Math.max(0, Math.round(Number(value) || 0))
+  if (seconds < 60) return `${seconds} 秒`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+  return `${Math.floor(seconds / 3600)} 小时 ${Math.floor((seconds % 3600) / 60)} 分`
+}
+
+function isPendingStale(value?: number | null): boolean {
+  return value !== null && value !== undefined && Number(value) > 120
+}
+
+function storeRow(tenant: OpsWebhookTenantMetrics, store: OpsWebhookStoreMetrics): DrillRow {
+  const storeId = store.store_id ?? ''
+  return {
+    key: `${tenant.tenant_id}-${storeId}`,
+    tenant_id: tenant.tenant_id,
+    tenant_name: tenant.tenant_name ?? '',
+    instance_name: tenant.instance_name ?? '',
+    store_id: storeId,
+    store_name: store.store_name ?? '',
+    external_store_id: store.external_store_id ?? '',
+    events_received: store.events_received ?? 0,
+    events_pending: store.events_pending ?? 0,
+    orders_pending: store.orders_pending ?? 0,
+    oldest_pending_age_seconds: store.oldest_pending_age_seconds ?? null,
+    orders_written: store.orders_written ?? 0,
+    refresh_completed: store.refresh_completed ?? 0,
+    orders_dead: store.orders_dead ?? 0,
+    refresh_success_rate: store.refresh_success_rate ?? null,
+    end_to_end_p95_ms: store.end_to_end_p95_ms ?? null,
+    backfill_watermark: store.backfill_watermark ?? null,
+    error: '',
+  }
+}
+
+function tenantRow(tenant: OpsWebhookTenantMetrics): DrillRow {
+  return {
+    key: `tenant-${tenant.tenant_id}`,
+    tenant_id: tenant.tenant_id,
+    tenant_name: tenant.tenant_name ?? '',
+    instance_name: tenant.instance_name ?? '',
+    store_id: '',
+    store_name: '（全部店铺）',
+    external_store_id: '',
+    events_received: tenant.events_received ?? 0,
+    events_pending: tenant.events_pending ?? 0,
+    orders_pending: tenant.orders_pending ?? 0,
+    oldest_pending_age_seconds: tenant.oldest_pending_age_seconds ?? null,
+    orders_written: tenant.orders_written ?? 0,
+    refresh_completed: tenant.refresh_completed ?? 0,
+    orders_dead: tenant.orders_dead ?? 0,
+    refresh_success_rate: tenant.refresh_success_rate ?? null,
+    end_to_end_p95_ms: tenant.end_to_end_p95_ms ?? null,
+    backfill_watermark: tenant.backfill_watermark ?? null,
+    error: tenant.error ?? '',
+  }
+}
+
+const drillRows = computed<DrillRow[]>(() => {
+  const rows: DrillRow[] = []
+  for (const tenant of props.tenants) {
+    if (tenant.error) {
+      rows.push({ ...tenantRow(tenant), error: tenant.error })
+      continue
+    }
+    const stores = tenant.stores ?? []
+    if (stores.length === 0) {
+      rows.push(tenantRow(tenant))
+      continue
+    }
+    for (const store of stores) rows.push(storeRow(tenant, store))
+  }
+  return rows
+})
+</script>
+
+<template>
+  <div class="section-head webhook-table-head">
+    租户 / 店铺下钻
+    <span class="text-muted">（事件已接收不等于订单已写入）</span>
+  </div>
+  <el-table :data="drillRows" border size="small" row-key="key">
+    <el-table-column label="租户 / 实例" min-width="170">
+      <template #default="{ row }">
+        <div>{{ row.tenant_name || `租户 ${row.tenant_id}` }}</div>
+        <div class="text-muted">{{ row.instance_name || '-' }}</div>
+      </template>
+    </el-table-column>
+    <el-table-column label="店铺" min-width="140">
+      <template #default="{ row }">
+        <div>{{ row.store_name || '-' }}</div>
+        <div v-if="row.external_store_id" class="text-muted mono">
+          {{ row.external_store_id }}
+        </div>
+      </template>
+    </el-table-column>
+    <el-table-column label="事件接收" width="95">
+      <template #default="{ row }">{{ formatCount(row.events_received) }}</template>
+    </el-table-column>
+    <el-table-column label="待刷新" width="85">
+      <template #default="{ row }">{{ formatCount(row.orders_pending) }}</template>
+    </el-table-column>
+    <el-table-column label="最老待刷新" width="125">
+      <template #default="{ row }">
+        <span :class="{ 'webhook-danger-text': isPendingStale(row.oldest_pending_age_seconds) }">
+          {{ formatAge(row.oldest_pending_age_seconds) }}
+        </span>
+      </template>
+    </el-table-column>
+    <el-table-column label="已写入" width="85">
+      <template #default="{ row }">{{ formatCount(row.orders_written) }}</template>
+    </el-table-column>
+    <el-table-column label="刷新成功率" width="105">
+      <template #default="{ row }">{{ formatPercent(row.refresh_success_rate) }}</template>
+    </el-table-column>
+    <el-table-column label="端到端 P95" width="105">
+      <template #default="{ row }">{{ formatMs(row.end_to_end_p95_ms) }}</template>
+    </el-table-column>
+    <el-table-column label="补拉水位" width="170">
+      <template #default="{ row }">{{ formatDateTime(row.backfill_watermark) }}</template>
+    </el-table-column>
+    <el-table-column label="状态" min-width="150">
+      <template #default="{ row }">
+        <el-tag v-if="row.error" type="danger" size="small" disable-transitions>
+          {{ row.error }}
+        </el-tag>
+        <span v-else-if="row.orders_dead" class="text-danger">
+          dead {{ formatCount(row.orders_dead) }}
+        </span>
+        <span v-else class="text-muted">正常</span>
+      </template>
+    </el-table-column>
+    <template #empty>
+      <el-empty description="当前筛选窗口内暂无 Webhook 数据" :image-size="60" />
+    </template>
+  </el-table>
+
+  <div v-if="notes.length" class="webhook-notes text-muted">
+    <div v-for="note in notes" :key="note">· {{ note }}</div>
+  </div>
+</template>
+
+<style scoped>
+.webhook-table-head {
+  margin-top: 16px;
+}
+
+.webhook-table-head .text-muted {
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.webhook-danger-text {
+  color: var(--el-color-danger);
+}
+
+.text-danger {
+  color: var(--el-color-danger);
+}
+
+.webhook-notes {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+</style>

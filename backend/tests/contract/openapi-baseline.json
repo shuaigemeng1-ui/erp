@@ -1,0 +1,3046 @@
+{
+  "routes": {
+    "/api/v1/agent/enroll": {
+      "POST": {
+        "required_body_fields": [
+          "token"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.instance_id",
+            "data.node_id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/heartbeat": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/jobs/poll": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.job",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/jobs/{job_id}/events": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:job_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/jobs/{job_id}/heartbeat": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:job_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/jobs/{job_id}/reconcile": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:job_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/ping": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/releases/{version}/bundle": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:version"
+        ],
+        "response_fields": {
+          "200": []
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/agent/telemetry": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.node_id",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.csrf_token",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/auth/invitations/accept": {
+      "POST": {
+        "required_body_fields": [
+          "token"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.session_scope",
+            "data.user",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/auth/invitations/{token}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:token"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.email",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "POST": {
+        "required_body_fields": [
+          "email",
+          "password"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.session_scope",
+            "data.user",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.logged_out",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "POST": {
+        "required_body_fields": [
+          "current_password",
+          "new_password"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.updated",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/gateway/health": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "mode",
+            "ok"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/integrations/shopee/oauth/callback": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": []
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/integrations/shopee/webhook": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/integrations/tiktok/oauth/callback": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": []
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/integrations/tiktok/webhook/relay": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "duplicate",
+            "event_id",
+            "external_event_id",
+            "mapping_missing",
+            "reason",
+            "received",
+            "status"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.display_name",
+            "data.email",
+            "data.id",
+            "data.status",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/me/tenants": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/alerts": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/alerts/{alert_id}/ack": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:alert_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "data.node_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/audit-logs": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/auth/step-up": {
+      "POST": {
+        "required_body_fields": [
+          "password"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.step_up",
+            "data.ttl_seconds",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/backups": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/backups/{backup_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:backup_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/backups/{backup_id}/restore-check": {
+      "POST": {
+        "required_body_fields": [
+          "status"
+        ],
+        "required_params": [
+          "path:backup_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/channel-apps/{channel}/{environment}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:channel",
+          "path:environment"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.channel",
+            "data.environment",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "PUT": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:channel",
+          "path:environment"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.channel",
+            "data.environment",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/email-profiles": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "from_address",
+          "name",
+          "provider"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/email-profiles/{profile_id}": {
+      "PUT": {
+        "required_body_fields": [
+          "from_address",
+          "name",
+          "provider",
+          "version"
+        ],
+        "required_params": [
+          "path:profile_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/email-profiles/{profile_id}/default": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:profile_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/email-profiles/{profile_id}/test": {
+      "POST": {
+        "required_body_fields": [
+          "to"
+        ],
+        "required_params": [
+          "path:profile_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.sent",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/instances": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "domain",
+          "name",
+          "tenant_id"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/instances/{instance_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/instances/{instance_id}/maintenance-windows": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "ends_at",
+          "starts_at"
+        ],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/instances/{instance_id}/nodes": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/instances/{instance_id}/operations": {
+      "POST": {
+        "required_body_fields": [
+          "job_type"
+        ],
+        "required_params": [
+          "path:instance_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/maintenance-windows/{window_id}": {
+      "DELETE": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:window_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/metrics/http": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/monitoring/overview": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.checked_at",
+            "data.components",
+            "data.overall",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/monitoring/status": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.checked_at",
+            "data.components",
+            "data.overall",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/monitoring/webhooks": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.window_seconds",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/aggregates": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.node_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/checks": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.node_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/metrics": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.node_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/probe": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/probe-latency": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.node_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/ssh": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.host",
+            "data.port",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "PUT": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.host",
+            "data.port",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/ssh/exec": {
+      "POST": {
+        "required_body_fields": [
+          "command"
+        ],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.exit_status",
+            "data.output",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/ssh/fingerprint/confirm": {
+      "POST": {
+        "required_body_fields": [
+          "fingerprint"
+        ],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.host",
+            "data.port",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/nodes/{node_id}/ssh/fingerprint/reset": {
+      "POST": {
+        "required_body_fields": [
+          "confirm"
+        ],
+        "required_params": [
+          "path:node_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.host",
+            "data.port",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/operations": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/operations/{job_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:job_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/operations/{job_id}/retry": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:job_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.instance_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/plans": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "code",
+          "name"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.code",
+            "data.id",
+            "data.name",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/plans/{plan_id}": {
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:plan_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.code",
+            "data.id",
+            "data.name",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/provisioning-jobs/{job_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:job_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/releases": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "commit_sha",
+          "version"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.version",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/releases/{release_id}": {
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:release_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.version",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/storage-profiles": {
+      "POST": {
+        "required_body_fields": [
+          "bucket",
+          "endpoint",
+          "name",
+          "provider",
+          "public_base_url"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/storage-profiles/{profile_id}": {
+      "PUT": {
+        "required_body_fields": [
+          "bucket",
+          "endpoint",
+          "name",
+          "provider",
+          "public_base_url",
+          "version"
+        ],
+        "required_params": [
+          "path:profile_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/storage-profiles/{profile_id}/test": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:profile_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.ok",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/system-settings": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.default_storage_profile_id",
+            "data.profiles",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/system-settings/default-storage": {
+      "PUT": {
+        "required_body_fields": [
+          "profile_id",
+          "version"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.default_storage_profile_id",
+            "data.profiles",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "code",
+          "name",
+          "owner_email"
+        ],
+        "required_params": [],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.provisioning_job_id",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.code",
+            "data.id",
+            "data.name",
+            "data.status",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/activate": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.code",
+            "data.id",
+            "data.name",
+            "data.status",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/owner-invitation": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.email",
+            "data.invitation_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/owner-transfer": {
+      "POST": {
+        "required_body_fields": [
+          "target_member_id"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/retry-provision": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.provisioning_job_id",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/suspend": {
+      "POST": {
+        "required_body_fields": [
+          "reason"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.code",
+            "data.id",
+            "data.name",
+            "data.status",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/runtime": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": [
+            "app",
+            "mode",
+            "ok"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/audit-logs": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/bootstrap": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.permissions",
+            "data.tenant",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/exports": {
+      "POST": {
+        "required_body_fields": [
+          "resource"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/imports": {
+      "POST": {
+        "required_body_fields": [
+          "resource"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/inventory": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/inventory/adjustments": {
+      "POST": {
+        "required_body_fields": [
+          "quantity_change",
+          "sku_id",
+          "stock_place_id"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.available_quantity",
+            "data.balance_id",
+            "data.sku_id",
+            "data.stock_place_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/inventory/movements": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/inventory/stock-places": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/invitations": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/listings": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/listings/sync": {
+      "POST": {
+        "required_body_fields": [
+          "store_id"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/listings/{listing_id}/link": {
+      "POST": {
+        "required_body_fields": [
+          "product_id",
+          "sku_id"
+        ],
+        "required_params": [
+          "path:listing_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.link_status",
+            "data.listing_id",
+            "data.mapping_source",
+            "data.product_id",
+            "data.sku_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/listings/{listing_id}/unlink": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:listing_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.link_status",
+            "data.listing_id",
+            "data.mapping_source",
+            "data.product_id",
+            "data.sku_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/members": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/members/invitations": {
+      "POST": {
+        "required_body_fields": [
+          "email",
+          "role_bindings"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/members/invitations/{invitation_id}/resend": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:invitation_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.tenant_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/members/{member_id}": {
+      "PATCH": {
+        "required_body_fields": [
+          "status"
+        ],
+        "required_params": [
+          "path:member_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.member_id",
+            "data.user_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/members/{member_id}/roles": {
+      "PUT": {
+        "required_body_fields": [
+          "role_bindings"
+        ],
+        "required_params": [
+          "path:member_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.member_id",
+            "data.user_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/orders": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/orders/sync": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/orders/{order_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:order_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.abnormal_reason",
+            "data.buyer_name",
+            "data.channel",
+            "data.created_at",
+            "data.currency",
+            "data.external_order_no",
+            "data.history",
+            "data.id",
+            "data.items",
+            "data.placed_at",
+            "data.platform_status",
+            "data.raw",
+            "data.status",
+            "data.stock_effects",
+            "data.store_id",
+            "data.store_name",
+            "data.total_amount",
+            "data.updated_at",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/owner-transfer": {
+      "POST": {
+        "required_body_fields": [
+          "target_member_id"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.owner_member_id",
+            "data.owner_user_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/permissions": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "code",
+          "name",
+          "skus"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.base_price",
+            "data.brand",
+            "data.category",
+            "data.code",
+            "data.created_at",
+            "data.description",
+            "data.developer_id",
+            "data.developer_name",
+            "data.feature_tags",
+            "data.features",
+            "data.height_cm",
+            "data.hs_code",
+            "data.id",
+            "data.images",
+            "data.inquiry_buyer_id",
+            "data.inquiry_buyer_name",
+            "data.length_cm",
+            "data.material_en",
+            "data.material_zh",
+            "data.name",
+            "data.name_en",
+            "data.package_height_cm",
+            "data.package_length_cm",
+            "data.package_width_cm",
+            "data.packaging_name",
+            "data.preferred_supplier_id",
+            "data.preferred_supplier_name",
+            "data.primary_image",
+            "data.purchaser_id",
+            "data.purchaser_name",
+            "data.remark",
+            "data.sales_status",
+            "data.sales_type",
+            "data.skus",
+            "data.status",
+            "data.updated_at",
+            "data.usage",
+            "data.version",
+            "data.weight_summary",
+            "data.width_cm",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/media": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "data.url",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/media/{file_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:file_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": []
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/options": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.can_manage_options",
+            "data.can_read_cost",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "kind",
+          "name"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/options/{option_id}": {
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:option_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/suppliers": {
+      "POST": {
+        "required_body_fields": [
+          "code",
+          "name"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/suppliers/{supplier_id}": {
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:supplier_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/{product_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:product_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.base_price",
+            "data.brand",
+            "data.category",
+            "data.code",
+            "data.created_at",
+            "data.description",
+            "data.developer_id",
+            "data.developer_name",
+            "data.feature_tags",
+            "data.features",
+            "data.height_cm",
+            "data.hs_code",
+            "data.id",
+            "data.images",
+            "data.inquiry_buyer_id",
+            "data.inquiry_buyer_name",
+            "data.length_cm",
+            "data.material_en",
+            "data.material_zh",
+            "data.name",
+            "data.name_en",
+            "data.package_height_cm",
+            "data.package_length_cm",
+            "data.package_width_cm",
+            "data.packaging_name",
+            "data.preferred_supplier_id",
+            "data.preferred_supplier_name",
+            "data.primary_image",
+            "data.purchaser_id",
+            "data.purchaser_name",
+            "data.remark",
+            "data.sales_status",
+            "data.sales_type",
+            "data.skus",
+            "data.status",
+            "data.updated_at",
+            "data.usage",
+            "data.version",
+            "data.weight_summary",
+            "data.width_cm",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:product_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.base_price",
+            "data.brand",
+            "data.category",
+            "data.code",
+            "data.created_at",
+            "data.description",
+            "data.developer_id",
+            "data.developer_name",
+            "data.feature_tags",
+            "data.features",
+            "data.height_cm",
+            "data.hs_code",
+            "data.id",
+            "data.images",
+            "data.inquiry_buyer_id",
+            "data.inquiry_buyer_name",
+            "data.length_cm",
+            "data.material_en",
+            "data.material_zh",
+            "data.name",
+            "data.name_en",
+            "data.package_height_cm",
+            "data.package_length_cm",
+            "data.package_width_cm",
+            "data.packaging_name",
+            "data.preferred_supplier_id",
+            "data.preferred_supplier_name",
+            "data.primary_image",
+            "data.purchaser_id",
+            "data.purchaser_name",
+            "data.remark",
+            "data.sales_status",
+            "data.sales_type",
+            "data.skus",
+            "data.status",
+            "data.updated_at",
+            "data.usage",
+            "data.version",
+            "data.weight_summary",
+            "data.width_cm",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/{product_id}/archive": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:product_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.base_price",
+            "data.brand",
+            "data.category",
+            "data.code",
+            "data.created_at",
+            "data.description",
+            "data.developer_id",
+            "data.developer_name",
+            "data.feature_tags",
+            "data.features",
+            "data.height_cm",
+            "data.hs_code",
+            "data.id",
+            "data.images",
+            "data.inquiry_buyer_id",
+            "data.inquiry_buyer_name",
+            "data.length_cm",
+            "data.material_en",
+            "data.material_zh",
+            "data.name",
+            "data.name_en",
+            "data.package_height_cm",
+            "data.package_length_cm",
+            "data.package_width_cm",
+            "data.packaging_name",
+            "data.preferred_supplier_id",
+            "data.preferred_supplier_name",
+            "data.primary_image",
+            "data.purchaser_id",
+            "data.purchaser_name",
+            "data.remark",
+            "data.sales_status",
+            "data.sales_type",
+            "data.skus",
+            "data.status",
+            "data.updated_at",
+            "data.usage",
+            "data.version",
+            "data.weight_summary",
+            "data.width_cm",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/{product_id}/logs": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:product_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/{product_id}/skus": {
+      "POST": {
+        "required_body_fields": [
+          "sku_code"
+        ],
+        "required_params": [
+          "path:product_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.base_price",
+            "data.brand",
+            "data.category",
+            "data.code",
+            "data.created_at",
+            "data.description",
+            "data.developer_id",
+            "data.developer_name",
+            "data.feature_tags",
+            "data.features",
+            "data.height_cm",
+            "data.hs_code",
+            "data.id",
+            "data.images",
+            "data.inquiry_buyer_id",
+            "data.inquiry_buyer_name",
+            "data.length_cm",
+            "data.material_en",
+            "data.material_zh",
+            "data.name",
+            "data.name_en",
+            "data.package_height_cm",
+            "data.package_length_cm",
+            "data.package_width_cm",
+            "data.packaging_name",
+            "data.preferred_supplier_id",
+            "data.preferred_supplier_name",
+            "data.primary_image",
+            "data.purchaser_id",
+            "data.purchaser_name",
+            "data.remark",
+            "data.sales_status",
+            "data.sales_type",
+            "data.skus",
+            "data.status",
+            "data.updated_at",
+            "data.usage",
+            "data.version",
+            "data.weight_summary",
+            "data.width_cm",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/products/{product_id}/skus/{sku_id}": {
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:product_id",
+          "path:sku_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.base_price",
+            "data.brand",
+            "data.category",
+            "data.code",
+            "data.created_at",
+            "data.description",
+            "data.developer_id",
+            "data.developer_name",
+            "data.feature_tags",
+            "data.features",
+            "data.height_cm",
+            "data.hs_code",
+            "data.id",
+            "data.images",
+            "data.inquiry_buyer_id",
+            "data.inquiry_buyer_name",
+            "data.length_cm",
+            "data.material_en",
+            "data.material_zh",
+            "data.name",
+            "data.name_en",
+            "data.package_height_cm",
+            "data.package_length_cm",
+            "data.package_width_cm",
+            "data.packaging_name",
+            "data.preferred_supplier_id",
+            "data.preferred_supplier_name",
+            "data.primary_image",
+            "data.purchaser_id",
+            "data.purchaser_name",
+            "data.remark",
+            "data.sales_status",
+            "data.sales_type",
+            "data.skus",
+            "data.status",
+            "data.updated_at",
+            "data.usage",
+            "data.version",
+            "data.weight_summary",
+            "data.width_cm",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/roles": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "code",
+          "name"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/roles/{role_id}": {
+      "DELETE": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:role_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.deleted",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "PATCH": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:role_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "POST": {
+        "required_body_fields": [
+          "channel",
+          "name"
+        ],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.access_token_expires_at",
+            "data.authorized_at",
+            "data.channel",
+            "data.credential_status",
+            "data.disconnected_at",
+            "data.environment",
+            "data.external_name",
+            "data.external_store_id",
+            "data.id",
+            "data.last_error",
+            "data.last_synced_at",
+            "data.name",
+            "data.refresh_token_expires_at",
+            "data.region",
+            "data.status",
+            "data.store_code",
+            "data.timezone",
+            "data.webhook_enabled",
+            "data.webhook_last_event_at",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/shopee/authorize": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.auth_url",
+            "data.environment",
+            "data.expires_at",
+            "data.market",
+            "data.service_id",
+            "data.store_code",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/tiktok/authorize": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.auth_url",
+            "data.environment",
+            "data.expires_at",
+            "data.market",
+            "data.service_id",
+            "data.store_code",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/{store_id}/authorization-link": {
+      "DELETE": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:store_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.revoked",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/{store_id}/disconnect": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:store_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.status",
+            "data.store_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/{store_id}/shopee/authorize": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:store_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.auth_url",
+            "data.environment",
+            "data.expires_at",
+            "data.market",
+            "data.service_id",
+            "data.store_code",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/{store_id}/tiktok/authorize": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:store_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.auth_url",
+            "data.environment",
+            "data.expires_at",
+            "data.market",
+            "data.service_id",
+            "data.store_code",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/stores/{store_id}/webhook/status": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:store_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.enabled",
+            "data.store_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/sync-runs": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.items",
+            "data.page",
+            "data.page_size",
+            "data.total",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/sync-runs/{run_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:run_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.created_at",
+            "data.cursor",
+            "data.error_message",
+            "data.finished_at",
+            "data.id",
+            "data.job_type",
+            "data.requested_by",
+            "data.started_at",
+            "data.status",
+            "data.store_id",
+            "data.total_processed",
+            "data.triggered_by",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/sync-runs/{run_id}/retry": {
+      "POST": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:run_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "202": [
+            "data",
+            "data.task_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "202"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/sync-schedules": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/sync-schedules/{schedule_id}": {
+      "PUT": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:schedule_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.enabled",
+            "data.id",
+            "data.interval_minutes",
+            "data.job_type",
+            "data.last_run_at",
+            "data.next_run_at",
+            "data.store_id",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/sync-settings": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.order_sync_enabled",
+            "data.stock_push_enabled",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      },
+      "PUT": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.order_sync_enabled",
+            "data.stock_push_enabled",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/tasks/{task_id}": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:task_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": [
+            "data",
+            "data.error",
+            "data.result",
+            "data.status",
+            "data.task_id",
+            "data.type",
+            "request_id"
+          ]
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/tasks/{task_id}/download": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [
+          "path:task_id",
+          "path:tenant_id"
+        ],
+        "response_fields": {
+          "200": []
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    },
+    "/api/v1/tiktok/auth/callback": {
+      "GET": {
+        "required_body_fields": [],
+        "required_params": [],
+        "response_fields": {
+          "200": []
+        },
+        "success_codes": [
+          "200"
+        ]
+      }
+    }
+  },
+  "version": 1
+}

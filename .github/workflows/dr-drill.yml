@@ -1,0 +1,62 @@
+name: Scheduled DR Restore Drill
+
+on:
+  schedule:
+    # 每周日 UTC 03:00 自动执行灾难恢复演练
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      bundle_path:
+        description: "加密备份包路径（留空则运行隔离自检模式）"
+        required: false
+        default: ""
+      max_rpo_seconds:
+        description: "RPO 上限（秒，默认 86400）"
+        required: false
+        default: "86400"
+      max_rto_seconds:
+        description: "RTO 上限（秒，默认 900）"
+        required: false
+        default: "900"
+
+jobs:
+  dr-drill:
+    name: Restore Drill & RPO/RTO Gate
+    runs-on: ${{ (inputs.bundle_path != '' && 'self-hosted') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        if: inputs.bundle_path == ''
+        with:
+          python-version: "3.12"
+
+      - name: Run DR drill
+        env:
+          BUNDLE_PATH: ${{ inputs.bundle_path }}
+          MAX_RPO_SECONDS: ${{ inputs.max_rpo_seconds || '86400' }}
+          MAX_RTO_SECONDS: ${{ inputs.max_rto_seconds || '900' }}
+        run: |
+          mkdir -p artifacts
+          if [[ -n "$BUNDLE_PATH" ]]; then
+            bash deploy/scripts/restore_drill.sh \
+              --bundle "$BUNDLE_PATH" \
+              --max-rpo-seconds "$MAX_RPO_SECONDS" \
+              --max-rto-seconds "$MAX_RTO_SECONDS" \
+              --report-out artifacts/drill-report.json
+          else
+            bash deploy/scripts/restore_drill.sh \
+              --self-test \
+              --max-rto-seconds "$MAX_RTO_SECONDS" \
+              --report-out artifacts/drill-report.json
+          fi
+
+      - name: Upload DR drill report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dr-drill-report
+          path: artifacts/drill-report.json
+          if-no-files-found: warn
+          retention-days: 30

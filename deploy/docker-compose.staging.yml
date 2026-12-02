@@ -1,0 +1,36 @@
+# =============================================================================
+# Staging 部署覆盖（独立项目名与端口，与生产栈完全隔离）
+#
+# 用法（在仓库根目录执行）：
+#   cp deploy/.env.staging.example deploy/.env.staging
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.staging.yml \
+#     --env-file deploy/.env.staging config -q
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.staging.yml \
+#     --env-file deploy/.env.staging up -d --build
+# =============================================================================
+name: ${COMPOSE_PROJECT_NAME:-ventasync_staging}
+
+services:
+  api:
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+
+  worker:
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+
+  tiktok-refresh-worker:
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+
+  scheduler:
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+
+  migrate:
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+
+  nginx:
+    ports: !override
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-18080}:80"

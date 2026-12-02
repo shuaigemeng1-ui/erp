@@ -1,0 +1,28 @@
+-- =============================================================================
+-- Least-privilege MySQL provisioner account for Ventasync migrations & tenants
+-- =============================================================================
+-- Usage:
+--   1. Replace REPLACE_WITH_STRONG_PASSWORD with a strong random password.
+--   2. Execute as MySQL root inside the database container or during init:
+--        docker compose exec -T mysql mysql -uroot -p < deploy/mysql/init-provisioner.sql
+--      (Never commit the filled SQL file or real credentials to Git.)
+--   3. Update deploy/.env:
+--        PROVISIONER_DATABASE_URL=mysql+pymysql://vs_provisioner:<url-encoded-password>@mysql:3306/
+--
+-- Privilege rationale:
+--   * CREATE, ALTER, INDEX, DROP: Alembic schema migrations & CREATE/DROP tenant DBs
+--   * CREATE USER, GRANT OPTION: Provision per-tenant least-privilege DB accounts
+--   * SELECT, INSERT, UPDATE, DELETE: Alembic version table & tenant seed/reconcile ops
+--   * RELOAD, LOCK TABLES: Consistent backup/lock & privilege reload during provisioning
+--   * Scoped to Docker bridge subnet ('172.%') instead of wildcard '%'
+-- =============================================================================
+
+CREATE USER IF NOT EXISTS 'vs_provisioner'@'172.%'
+  IDENTIFIED BY 'REPLACE_WITH_STRONG_PASSWORD';
+
+GRANT CREATE, ALTER, INDEX, DROP, CREATE USER, RELOAD, LOCK TABLES,
+      SELECT, INSERT, UPDATE, DELETE
+  ON *.* TO 'vs_provisioner'@'172.%'
+  WITH GRANT OPTION;
+
+FLUSH PRIVILEGES;

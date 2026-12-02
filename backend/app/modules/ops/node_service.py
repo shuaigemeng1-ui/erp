@@ -155,17 +155,30 @@ def create_node_enrollment(center, instance_id: int, *, actor_user_id: int) -> d
     now = _now()
     node_uuid = str(uuid.uuid4())
     enrollment_token = secrets.token_urlsafe(32)
-    node = ServerNode(
-        instance_id=instance.id,
-        tenant_id=instance.tenant_id,
-        node_uuid=node_uuid,
-        status="pending",
-        token_hash=hash_token(enrollment_token),
-        enrollment_expires_at=now + timedelta(minutes=ENROLL_TOKEN_TTL_MINUTES),
-        created_at=now,
-        updated_at=now,
-    )
-    center.add(node)
+    expires_at = now + timedelta(minutes=ENROLL_TOKEN_TTL_MINUTES)
+
+    # 同一实例复用未完成接入的 pending 占位槽位，避免重复点击堆积空节点并让旧未用令牌失效
+    pending_rows = ops_repo.list_pending_nodes_by_instance(center, instance.id)
+    if pending_rows:
+        node = pending_rows[0]
+        node.node_uuid = node_uuid
+        node.token_hash = hash_token(enrollment_token)
+        node.enrollment_expires_at = expires_at
+        node.updated_at = now
+        for stale in pending_rows[1:]:
+            center.delete(stale)
+    else:
+        node = ServerNode(
+            instance_id=instance.id,
+            tenant_id=instance.tenant_id,
+            node_uuid=node_uuid,
+            status="pending",
+            token_hash=hash_token(enrollment_token),
+            enrollment_expires_at=expires_at,
+            created_at=now,
+            updated_at=now,
+        )
+        center.add(node)
     center.flush()
     record_platform_audit(
         center,

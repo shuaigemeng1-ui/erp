@@ -115,11 +115,19 @@ def get_node(center: Session, node_id: int, *, lock: bool = False) -> ServerNode
     ).scalar_one_or_none()
 
 
-def list_nodes_by_instance(center: Session, instance_id: int) -> list[ServerNode]:
+def _enrolled_node_filter():
+    return or_(ServerNode.status != "pending", ServerNode.enrolled_at.is_not(None))
+
+
+def list_pending_nodes_by_instance(center: Session, instance_id: int) -> list[ServerNode]:
     return list(
         center.execute(
             select(ServerNode)
-            .where(ServerNode.instance_id == int(instance_id))
+            .where(
+                ServerNode.instance_id == int(instance_id),
+                ServerNode.status == "pending",
+                ServerNode.enrolled_at.is_(None),
+            )
             .order_by(ServerNode.id.asc())
         )
         .scalars()
@@ -127,11 +135,23 @@ def list_nodes_by_instance(center: Session, instance_id: int) -> list[ServerNode
     )
 
 
+def list_nodes_by_instance(
+    center: Session, instance_id: int, *, include_pending: bool = False
+) -> list[ServerNode]:
+    stmt = select(ServerNode).where(ServerNode.instance_id == int(instance_id))
+    if not include_pending:
+        stmt = stmt.where(_enrolled_node_filter())
+    return list(center.execute(stmt.order_by(ServerNode.id.asc())).scalars().all())
+
+
 def get_first_node_by_instance(center: Session, instance_id: int) -> ServerNode | None:
     return (
         center.execute(
             select(ServerNode)
-            .where(ServerNode.instance_id == int(instance_id))
+            .where(
+                ServerNode.instance_id == int(instance_id),
+                _enrolled_node_filter(),
+            )
             .order_by(ServerNode.id.asc())
         )
         .scalars()

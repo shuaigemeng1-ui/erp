@@ -23,10 +23,16 @@ from app.core.errors import AppError, ErrorCode
 from app.db.base import CenterBase
 from app.modules.ops import service
 from app.modules.ops.models_center import ServerNode, TenantInstance
-from app.modules.ops.schemas import NodeSshConfigIn, NodeSshFingerprintResetIn
+from app.modules.ops.schemas import NodeEnrollIn, NodeSshConfigIn, NodeSshFingerprintResetIn
 from app.modules.platform.models_center import PlatformAuditLog
 
-CENTER_TABLES = ("server_nodes", "tenant_instances", "platform_audit_logs")
+CENTER_TABLES = (
+    "server_nodes",
+    "tenant_instances",
+    "platform_audit_logs",
+    "node_metric_samples",
+    "alert_events",
+)
 
 
 def _sqlite_metadata() -> MetaData:
@@ -603,3 +609,39 @@ def test_node_token_hmac_hash_and_legacy_sha256_upgrade(center):
 
     found_again = service.find_node_by_token(center, plain)
     assert found_again is not None and int(found_again.id) == int(node.id)
+
+
+def test_create_node_enrollment_reuses_pending_slot_and_hides_from_list(center):
+    from app.modules.ops import repository as ops_repo
+
+    # 生成两次接入令牌：同一实例只保留 1 条 pending 槽位，且不污染节点列表与 node_count
+    first = service.create_node_enrollment(center, 1, actor_user_id=1)
+    second = service.create_node_enrollment(center, 1, actor_user_id=1)
+
+    pending_rows = ops_repo.list_pending_nodes_by_instance(center, 1)
+    assert len(pending_rows) == 1
+    assert first["node"]["id"] == second["node"]["id"]
+    assert first["enrollment_token"] != second["enrollment_token"]
+    assert service.list_nodes(center, 1) == []
+    assert service.instance_payload(center, center.get(TenantInstance, 1))["node_count"] == 0
+
+    # 旧令牌已失效
+    with pytest.raises(AppError) as exc_info:
+        service.enroll_node(center, NodeEnrollIn(token=first["enrollment_token"], hostname="old-node"))
+    assert exc_info.value.code == ErrorCode.NOT_FOUND
+
+    # 新令牌成功接入后进入在线节点列表
+    enrolled = service.enroll_node(
+        center,
+        NodeEnrollIn(token=second["enrollment_token"], hostname="node-1", cpu_cores=2),
+    )
+    listed = service.list_nodes(center, 1)
+    assert len(listed) == 1
+    assert listed[0]["id"] == enrolled["node_id"]
+    assert listed[0]["hostname"] == "node-1"
+    assert service.instance_payload(center, center.get(TenantInstance, 1))["node_count"] == 1
+
+    # 继续为第 2 台机器生成令牌不会影响已在线的第 1 台节点，且仍隐藏未完成接入的占位行
+    third = service.create_node_enrollment(center, 1, actor_user_id=1)
+    assert third["node"]["id"] != enrolled["node_id"]
+    assert [row["id"] for row in service.list_nodes(center, 1)] == [enrolled["node_id"]]

@@ -412,3 +412,34 @@ def test_readiness_parser_accepts_long_ndjson() -> None:
     statuses = _parse_ps("\n".join(rows))
     assert set(statuses) == {"api", "nginx"}
     assert all(_service_ready(statuses[name]) for name in ("api", "nginx"))
+
+
+def test_collect_webhook_metrics_throttled_and_parses_json(monkeypatch):
+    import json
+    import subprocess
+    from agentlib import telemetry as tel
+
+    tel._last_webhook_collect_at = None
+    monkeypatch.setattr(tel.shutil, "which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr(tel, "_find_api_container", lambda _cfg=None: "ventasync-api-1")
+    sample_json = {
+        "collected_at": "2026-12-02T09:00:00Z",
+        "tenant_id": "3",
+        "windows": {"3600": {"events_received": 1, "stores": [{"store_id": "1", "store_name": "TKJS250UK"}]}},
+    }
+    calls = []
+
+    def fake_run(cmd, **_kwargs):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(sample_json), stderr="")
+
+    monkeypatch.setattr(tel.subprocess, "run", fake_run)
+    first = tel._collect_webhook_metrics({"tenant_id": "3"})
+    assert first is not None
+    assert first["tenant_id"] == "3"
+    assert len(calls) == 1
+    assert "--tenant-id" in calls[0]
+    # 60 秒窗口内节流不再执行 docker exec
+    second = tel._collect_webhook_metrics({"tenant_id": "3"})
+    assert second is None
+    assert len(calls) == 1

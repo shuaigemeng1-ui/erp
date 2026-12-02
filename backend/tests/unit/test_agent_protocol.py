@@ -665,3 +665,66 @@ def test_http_agent_endpoints_require_token_and_return_contract(center):
         assert conflict.json()["error"]["code"] == "CONFLICT"
     finally:
         application.dependency_overrides.pop(deps.get_center_db, None)
+
+
+def test_telemetry_saves_live_webhook_metrics_without_clobbering_protocol_state(center):
+    from datetime import UTC, datetime
+
+    node = _node(center)
+    _heartbeat(center, protocol_version=2, boot_id="boot-wm", seq=1)
+    now_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    snapshot = {
+        "collected_at": now_iso,
+        "tenant_id": "1",
+        "windows": {
+            "3600": {
+                "events_received": 5,
+                "orders_pending": 0,
+                "orders_written": 5,
+                "stores": [
+                    {
+                        "store_id": "1",
+                        "store_name": "TKJS250UK",
+                        "external_store_id": "7494336649228617670",
+                        "events_received": 5,
+                    }
+                ],
+            }
+        },
+    }
+    sample = _sample(1)
+    sample["sampled_at"] = now_iso
+    sample["webhook_metrics"] = snapshot
+    result = protocol.ingest_telemetry(
+        center,
+        node,
+        {"boot_id": "boot-wm", "protocol_version": 2, "samples": [sample]},
+    )
+    assert result["accepted"] == 1
+    meta = _node(center).metadata_json
+    assert meta["agent_protocol"]["boot_id"] == "boot-wm"
+    assert meta["webhook_metrics"]["tenant_id"] == "1"
+    assert meta["webhook_metrics"]["windows"]["3600"]["stores"][0]["store_name"] == "TKJS250UK"
+
+    # 租户不匹配或历史补报不得覆盖已保存的 live 快照
+    mismatched = _sample(2)
+    mismatched["sampled_at"] = now_iso
+    mismatched["webhook_metrics"] = {
+        "collected_at": now_iso,
+        "tenant_id": "999",
+        "windows": {"3600": {"events_received": 99, "stores": []}},
+    }
+    historical = _sample(3)
+    historical["sampled_at"] = "2026-01-01T00:00:00Z"
+    historical["webhook_metrics"] = {
+        "collected_at": "2026-01-01T00:00:00Z",
+        "tenant_id": "1",
+        "windows": {"3600": {"events_received": 0, "stores": []}},
+    }
+    res2 = protocol.ingest_telemetry(
+        center,
+        _node(center),
+        {"boot_id": "boot-wm", "protocol_version": 2, "samples": [mismatched, historical]},
+    )
+    assert res2["accepted"] == 2
+    assert _node(center).metadata_json["webhook_metrics"]["windows"]["3600"]["events_received"] == 5

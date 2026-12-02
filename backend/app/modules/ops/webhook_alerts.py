@@ -93,7 +93,11 @@ def evaluate_alert_conditions(payload: Mapping[str, Any]) -> list[dict[str, Any]
             }
         )
     for tenant in payload.get("tenants") or []:
-        if tenant.get("error"):
+        if (
+            tenant.get("error")
+            or tenant.get("stale") is True
+            or tenant.get("data_source") in {"independent_unreported", "agent_stale"}
+        ):
             continue
         tenant_id = _safe_int(tenant.get("tenant_id"))
         instance_id = _safe_int(tenant.get("instance_id"))

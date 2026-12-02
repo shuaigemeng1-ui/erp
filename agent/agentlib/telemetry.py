@@ -22,6 +22,9 @@ from typing import Any
 
 from .constants import AGENT_VERSION, TELEMETRY_CACHE_LIMIT, TELEMETRY_SECONDS
 
+WEBHOOK_METRICS_INTERVAL_SECONDS = 60
+_last_webhook_collect_at: float | None = None
+
 
 def utc_now() -> str:
     from datetime import datetime
@@ -196,6 +199,72 @@ def detect_app_version(config: dict[str, Any] | None = None) -> str:
     return ""
 
 
+def _find_api_container(config: dict[str, Any] | None = None) -> str:
+    configured = str((config or {}).get("api_container") or "").strip()
+    if configured:
+        return configured
+    if not shutil.which("docker"):
+        return ""
+    try:
+        result = subprocess.run(
+            ["docker", "ps", "--format", "{{.Names}}"],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if result.returncode != 0:
+        return ""
+    names = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if "ventasync-api-1" in names:
+        return "ventasync-api-1"
+    for name in names:
+        if name.endswith(("-api-1", "_api_1")):
+            return name
+    return ""
+
+
+def _collect_webhook_metrics(config: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    global _last_webhook_collect_at
+    if config is None or not shutil.which("docker"):
+        return None
+    now_mono = time.monotonic()
+    if (
+        _last_webhook_collect_at is not None
+        and (now_mono - _last_webhook_collect_at) < WEBHOOK_METRICS_INTERVAL_SECONDS
+    ):
+        return None
+    container = _find_api_container(config)
+    if not container:
+        return None
+    _last_webhook_collect_at = now_mono
+    cmd = ["docker", "exec", container, "python", "-m", "app.ops_tools.collect_webhook_metrics"]
+    tenant_id = str(config.get("tenant_id") or "").strip()
+    if tenant_id.isdigit() and int(tenant_id) > 0:
+        cmd.extend(["--tenant-id", tenant_id])
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    try:
+        parsed = json.loads(result.stdout.strip().splitlines()[-1])
+    except (json.JSONDecodeError, IndexError):
+        return None
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("windows"), dict):
+        return None
+    return parsed
+
+
 def collect(
     previous_network: dict[str, Any] | None = None,
     *,
@@ -224,7 +293,7 @@ def collect(
             // max(1, int(report_seconds)),
         }
     network.update(net_rate)
-    return {
+    payload: dict[str, Any] = {
         "sampled_at": utc_now(),
         "hostname": socket.gethostname()[:255],
         "os_name": platform.platform()[:100],
@@ -249,6 +318,10 @@ def collect(
         "network": network,
         "services": {"docker": _docker_services()},
     }
+    webhook_snapshot = _collect_webhook_metrics(config)
+    if webhook_snapshot is not None:
+        payload["webhook_metrics"] = webhook_snapshot
+    return payload
 
 
 class TelemetryCache:

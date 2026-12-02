@@ -13,16 +13,21 @@ interface DrillRow {
   tenant_id: string
   tenant_name: string
   instance_name: string
+  deployment_mode: string
+  data_source: string
+  reported_at: string | null
+  stale: boolean
+  status_notice: string
   store_id: string
   store_name: string
   external_store_id: string
-  events_received: number
-  events_pending: number
-  orders_pending: number
+  events_received: number | null
+  events_pending: number | null
+  orders_pending: number | null
   oldest_pending_age_seconds: number | null
-  orders_written: number
-  refresh_completed: number
-  orders_dead: number
+  orders_written: number | null
+  refresh_completed: number | null
+  orders_dead: number | null
   refresh_success_rate: number | null
   end_to_end_p95_ms: number | null
   backfill_watermark: string | null
@@ -66,6 +71,11 @@ function storeRow(tenant: OpsWebhookTenantMetrics, store: OpsWebhookStoreMetrics
     tenant_id: tenant.tenant_id,
     tenant_name: tenant.tenant_name ?? '',
     instance_name: tenant.instance_name ?? '',
+    deployment_mode: tenant.deployment_mode ?? '',
+    data_source: tenant.data_source ?? '',
+    reported_at: tenant.reported_at ?? null,
+    stale: Boolean(tenant.stale),
+    status_notice: tenant.status_notice ?? '',
     store_id: storeId,
     store_name: store.store_name ?? '',
     external_store_id: store.external_store_id ?? '',
@@ -84,21 +94,27 @@ function storeRow(tenant: OpsWebhookTenantMetrics, store: OpsWebhookStoreMetrics
 }
 
 function tenantRow(tenant: OpsWebhookTenantMetrics): DrillRow {
+  const unreported = tenant.data_source === 'independent_unreported'
   return {
     key: `tenant-${tenant.tenant_id}`,
     tenant_id: tenant.tenant_id,
     tenant_name: tenant.tenant_name ?? '',
     instance_name: tenant.instance_name ?? '',
+    deployment_mode: tenant.deployment_mode ?? '',
+    data_source: tenant.data_source ?? '',
+    reported_at: tenant.reported_at ?? null,
+    stale: Boolean(tenant.stale),
+    status_notice: tenant.status_notice ?? '',
     store_id: '',
-    store_name: '（全部店铺）',
+    store_name: unreported ? '（等待独立实例上报）' : '（全部店铺）',
     external_store_id: '',
-    events_received: tenant.events_received ?? 0,
-    events_pending: tenant.events_pending ?? 0,
-    orders_pending: tenant.orders_pending ?? 0,
+    events_received: tenant.events_received ?? null,
+    events_pending: tenant.events_pending ?? null,
+    orders_pending: tenant.orders_pending ?? null,
     oldest_pending_age_seconds: tenant.oldest_pending_age_seconds ?? null,
-    orders_written: tenant.orders_written ?? 0,
-    refresh_completed: tenant.refresh_completed ?? 0,
-    orders_dead: tenant.orders_dead ?? 0,
+    orders_written: tenant.orders_written ?? null,
+    refresh_completed: tenant.refresh_completed ?? null,
+    orders_dead: tenant.orders_dead ?? null,
     refresh_success_rate: tenant.refresh_success_rate ?? null,
     end_to_end_p95_ms: tenant.end_to_end_p95_ms ?? null,
     backfill_watermark: tenant.backfill_watermark ?? null,
@@ -130,10 +146,20 @@ const drillRows = computed<DrillRow[]>(() => {
     <span class="text-muted">（事件已接收不等于订单已写入）</span>
   </div>
   <el-table :data="drillRows" border size="small" row-key="key">
-    <el-table-column label="租户 / 实例" min-width="170">
+    <el-table-column label="租户 / 实例" min-width="190">
       <template #default="{ row }">
         <div>{{ row.tenant_name || `租户 ${row.tenant_id}` }}</div>
-        <div class="text-muted">{{ row.instance_name || '-' }}</div>
+        <div class="webhook-instance-meta">
+          <span class="text-muted">{{ row.instance_name || '-' }}</span>
+          <el-tag
+            v-if="row.deployment_mode === 'independent'"
+            size="small"
+            type="info"
+            disable-transitions
+          >
+            独立部署
+          </el-tag>
+        </div>
       </template>
     </el-table-column>
     <el-table-column label="店铺" min-width="140">
@@ -169,15 +195,29 @@ const drillRows = computed<DrillRow[]>(() => {
     <el-table-column label="补拉水位" width="170">
       <template #default="{ row }">{{ formatDateTime(row.backfill_watermark) }}</template>
     </el-table-column>
-    <el-table-column label="状态" min-width="150">
+    <el-table-column label="状态" min-width="170">
       <template #default="{ row }">
         <el-tag v-if="row.error" type="danger" size="small" disable-transitions>
           {{ row.error }}
+        </el-tag>
+        <el-tag
+          v-else-if="row.status_notice"
+          :type="row.stale ? 'warning' : 'info'"
+          size="small"
+          disable-transitions
+        >
+          {{ row.status_notice }}
         </el-tag>
         <span v-else-if="row.orders_dead" class="text-danger">
           dead {{ formatCount(row.orders_dead) }}
         </span>
         <span v-else class="text-muted">正常</span>
+        <div
+          v-if="row.data_source === 'agent_report' && row.reported_at && !row.error"
+          class="text-muted webhook-reported-at"
+        >
+          Agent {{ formatDateTime(row.reported_at) }}
+        </div>
       </template>
     </el-table-column>
     <template #empty>
@@ -212,5 +252,16 @@ const drillRows = computed<DrillRow[]>(() => {
   margin-top: 8px;
   font-size: 11px;
   line-height: 1.6;
+}
+
+.webhook-instance-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.webhook-reported-at {
+  font-size: 11px;
 }
 </style>

@@ -40,17 +40,17 @@ export interface OpsWebhookStoreMetrics {
   store_id?: string
   store_name?: string
   external_store_id?: string
-  events_received?: number
-  events_pending?: number
-  events_failed?: number
-  orders_pending?: number
+  events_received?: number | null
+  events_pending?: number | null
+  events_failed?: number | null
+  orders_pending?: number | null
   oldest_pending_age_seconds?: number | null
-  orders_written?: number
-  refresh_completed?: number
-  orders_dead?: number
+  orders_written?: number | null
+  refresh_completed?: number | null
+  orders_dead?: number | null
   refresh_success_rate?: number | null
   end_to_end_p95_ms?: number | null
-  end_to_end_samples?: number
+  end_to_end_samples?: number | null
   backfill_watermark?: string | null
   last_event_at?: string | null
 }
@@ -62,6 +62,11 @@ export interface OpsWebhookTenantMetrics extends OpsWebhookStoreMetrics {
   instance_id?: string
   instance_name?: string
   instance_status?: string
+  deployment_mode?: string
+  data_source?: string
+  reported_at?: string | null
+  stale?: boolean
+  status_notice?: string
   outbox_failed?: number
   error?: string | null
   stores?: OpsWebhookStoreMetrics[]

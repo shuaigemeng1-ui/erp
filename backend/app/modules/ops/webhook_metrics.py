@@ -41,6 +41,7 @@ from app.modules.ops.webhook_alerts import (
     _sustained as _sustained,
 )
 from app.modules.ops.webhook_collectors import (
+    AGENT_REPORT_STALE_SECONDS,
     DEFAULT_WINDOW_SECONDS,
     MAX_EVENT_WINDOW_ROWS,
     MAX_QUEUE_ROWS,
@@ -48,6 +49,7 @@ from app.modules.ops.webhook_collectors import (
     PENDING_STATUSES,
     WEBHOOK_CHANNEL,
     _as_datetime,
+    _collect_independent_tenant_metrics,
     _collect_tenant_metrics,
     _duration_ms,
     _empty_totals,
@@ -65,6 +67,8 @@ from app.modules.ops.webhook_collectors import (
     _safe_int,
     _summarize_queue,
     _utc_now,
+    collect_tenant_webhook_snapshot,
+    is_independent_instance,
 )
 from app.modules.ops.webhook_collectors import (
     MAX_WINDOW_SECONDS as MAX_WINDOW_SECONDS,
@@ -72,6 +76,7 @@ from app.modules.ops.webhook_collectors import (
 
 # 兼容参考未使用警告抑制（门面供外部与单测直接引用）
 _COLLECTOR_EXPORTS = (
+    AGENT_REPORT_STALE_SECONDS,
     MAX_EVENT_WINDOW_ROWS,
     MAX_QUEUE_ROWS,
     MIN_WINDOW_SECONDS,
@@ -84,6 +89,7 @@ _COLLECTOR_EXPORTS = (
     _redis_memory,
     _row_value,
     _summarize_queue,
+    collect_tenant_webhook_snapshot,
 )
 
 logger = logging.getLogger("ventasync.ops.webhook")
@@ -103,17 +109,27 @@ def webhook_metrics(
     tenants: list[dict[str, Any]] = []
     for instance, tenant_name in _instance_rows(center, tenant_id):
         try:
-            tenant_payload = _collect_tenant_metrics(
-                center,
-                tenant_id=int(instance.tenant_id),
-                tenant_name=tenant_name,
-                instance_id=int(instance.id),
-                instance_name=str(instance.name or ""),
-                instance_status=str(instance.status or ""),
-                since=since,
-                now=now,
-                store_id=store_id,
-            )
+            if is_independent_instance(instance):
+                tenant_payload = _collect_independent_tenant_metrics(
+                    center,
+                    instance=instance,
+                    tenant_name=tenant_name,
+                    window_seconds=window,
+                    now=now,
+                    store_id=store_id,
+                )
+            else:
+                tenant_payload = _collect_tenant_metrics(
+                    center,
+                    tenant_id=int(instance.tenant_id),
+                    tenant_name=tenant_name,
+                    instance_id=int(instance.id),
+                    instance_name=str(instance.name or ""),
+                    instance_status=str(instance.status or ""),
+                    since=since,
+                    now=now,
+                    store_id=store_id,
+                )
             tenants.append(tenant_payload)
         except Exception as exc:  # noqa: BLE001 - 单租户库故障不影响其他租户
             logger.warning(
@@ -133,8 +149,14 @@ def webhook_metrics(
 
     totals = _empty_totals()
     durations: list[float] = []
+    reported_samples = 0
+    reported_p95s: list[float] = []
     for tenant in tenants:
-        if tenant.get("error"):
+        if (
+            tenant.get("error")
+            or tenant.get("stale") is True
+            or tenant.get("data_source") in {"independent_unreported", "agent_stale"}
+        ):
             continue
         for key in (
             "events_received",
@@ -155,10 +177,20 @@ def webhook_metrics(
         if watermark and (not totals["backfill_watermark"] or watermark > totals["backfill_watermark"]):
             totals["backfill_watermark"] = watermark
         durations.extend(tenant.get("_e2e_durations_ms") or [])
-    totals["end_to_end_samples"] = len(durations)
-    totals["end_to_end_p95_ms"] = (
-        round(float(core_metrics.percentile(durations, 0.95)), 1) if durations else None
-    )
+        sample_count = _safe_int(tenant.get("end_to_end_samples"))
+        if sample_count > 0:
+            reported_samples += sample_count
+            p95_val = tenant.get("end_to_end_p95_ms")
+            if p95_val is not None:
+                reported_p95s.append(float(p95_val))
+    if durations:
+        totals["end_to_end_samples"] = len(durations)
+        totals["end_to_end_p95_ms"] = round(float(core_metrics.percentile(durations, 0.95)), 1)
+    else:
+        totals["end_to_end_samples"] = reported_samples
+        totals["end_to_end_p95_ms"] = (
+            round(max(reported_p95s), 1) if reported_p95s else None
+        )
     totals["refresh_success_rate"] = _rate(
         totals["refresh_completed"], totals["refresh_completed"] + totals["orders_dead"]
     )
@@ -188,6 +220,7 @@ def webhook_metrics(
             "端到端 P95 取刷新队列 created_at→updated_at（事件落库与入队同事务）；最老待刷新按队列 updated_at 计算。",
             "Gateway 事件计数通过网关只读 admin webhook-stats 拉取；验签失败/重复/P95 网关未暴露时展示为不可用。",
             "Redis 429 未独立计数；发布失败使用租户 outbox_events failed 代理。",
+            "独立部署实例（deployment_mode=independent）不读取中心本地库，指标由实例侧 Agent 定期采集上报。",
         ],
     }
 

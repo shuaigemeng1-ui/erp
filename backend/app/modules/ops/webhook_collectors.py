@@ -16,9 +16,11 @@ WEBHOOK_CHANNEL = "tiktok"
 DEFAULT_WINDOW_SECONDS = 60 * 60
 MIN_WINDOW_SECONDS = 60
 MAX_WINDOW_SECONDS = 24 * 60 * 60
+AGENT_REPORT_STALE_SECONDS = 10 * 60
 PENDING_STATUSES = ("pending", "retry_wait", "processing")
 MAX_QUEUE_ROWS = 5000
 MAX_EVENT_WINDOW_ROWS = 10000
+_INDEPENDENT_MIGRATION_STATUSES = frozenset({"migrating", "migrated", "rollback"})
 
 
 def _wm():
@@ -383,53 +385,53 @@ def _redis_metrics() -> dict[str, Any]:
     }
 
 
-def _collect_tenant_metrics(
-    center,
+def is_independent_instance(instance: Any) -> bool:
+    """判断租户实例是否已切为独立部署（严禁在中心直连或误查中心旧库）。"""
+    from app.modules.ops.instance_service import normalize_deployment_mode
+
+    mode = normalize_deployment_mode(getattr(instance, "deployment_mode", "shared"))
+    migration = str(getattr(instance, "migration_status", "") or "").strip().lower()
+    return mode == "independent" or migration in _INDEPENDENT_MIGRATION_STATUSES
+
+
+def collect_tenant_webhook_snapshot(
+    db: Any,
     *,
     tenant_id: int,
-    tenant_name: str,
-    instance_id: int,
-    instance_name: str,
-    instance_status: str,
     since: datetime,
     now: datetime,
     store_id: int | None = None,
+    include_durations: bool = True,
 ) -> dict[str, Any]:
-    from app.db.session import tenant_session
+    """在指定租户库 Session 内采集单一窗口的 TikTok Webhook 聚合指标。"""
     from app.modules.channels import repository as channels_repo
-    from app.modules.identity.service import load_tenant_db_route
     from app.modules.sales import repository as sales_repo
     from app.modules.tasks import repository as tasks_repo
 
-    route = load_tenant_db_route(center, tenant_id)
-    if route is None:
-        raise RuntimeError("租户数据库路由不可用")
-
-    with tenant_session(route) as db:
-        task_stats = tasks_repo.collect_webhook_and_outbox_stats(
-            db,
-            tenant_id,
-            channel=WEBHOOK_CHANNEL,
-            since=since,
-            store_id=store_id,
-        )
-        channel_stats = channels_repo.collect_tiktok_webhook_channel_stats(
-            db,
-            tenant_id,
-            channel=WEBHOOK_CHANNEL,
-            since=since,
-            pending_statuses=PENDING_STATUSES,
-            limit_pending=MAX_QUEUE_ROWS,
-            limit_window=MAX_EVENT_WINDOW_ROWS,
-            store_id=store_id,
-        )
-        order_stats = sales_repo.collect_channel_order_stats(
-            db,
-            tenant_id,
-            channel=WEBHOOK_CHANNEL,
-            since=since,
-            store_id=store_id,
-        )
+    task_stats = tasks_repo.collect_webhook_and_outbox_stats(
+        db,
+        tenant_id,
+        channel=WEBHOOK_CHANNEL,
+        since=since,
+        store_id=store_id,
+    )
+    channel_stats = channels_repo.collect_tiktok_webhook_channel_stats(
+        db,
+        tenant_id,
+        channel=WEBHOOK_CHANNEL,
+        since=since,
+        pending_statuses=PENDING_STATUSES,
+        limit_pending=MAX_QUEUE_ROWS,
+        limit_window=MAX_EVENT_WINDOW_ROWS,
+        store_id=store_id,
+    )
+    order_stats = sales_repo.collect_channel_order_stats(
+        db,
+        tenant_id,
+        channel=WEBHOOK_CHANNEL,
+        since=since,
+        store_id=store_id,
+    )
 
     received_rows = task_stats["received_rows"]
     pending_event_rows = task_stats["pending_event_rows"]
@@ -480,35 +482,30 @@ def _collect_tenant_metrics(
             now=now,
         )
         meta = store_meta.get(current_store_id, {})
-        store_payloads.append(
-            {
-                "store_id": str(current_store_id),
-                "store_name": meta.get("store_name", ""),
-                "external_store_id": meta.get("external_store_id", ""),
-                "events_received": received_by_store.get(current_store_id, 0),
-                "events_pending": pending_events_by_store.get(current_store_id, 0),
-                "events_failed": failed_events_by_store.get(current_store_id, 0),
-                "orders_pending": summary["orders_pending"],
-                "oldest_pending_age_seconds": summary["oldest_pending_age_seconds"],
-                "orders_written": orders_by_store.get(current_store_id, 0),
-                "refresh_completed": summary["refresh_completed"],
-                "orders_dead": summary["orders_dead"],
-                "refresh_success_rate": summary["refresh_success_rate"],
-                "end_to_end_p95_ms": summary["end_to_end_p95_ms"],
-                "end_to_end_samples": summary["end_to_end_samples"],
-                "backfill_watermark": checkpoints.get(current_store_id),
-                "last_event_at": latest_event_by_store.get(current_store_id),
-                "_e2e_durations_ms": summary["_e2e_durations_ms"],
-            }
-        )
+        store_item: dict[str, Any] = {
+            "store_id": str(current_store_id),
+            "store_name": meta.get("store_name", ""),
+            "external_store_id": meta.get("external_store_id", ""),
+            "events_received": received_by_store.get(current_store_id, 0),
+            "events_pending": pending_events_by_store.get(current_store_id, 0),
+            "events_failed": failed_events_by_store.get(current_store_id, 0),
+            "orders_pending": summary["orders_pending"],
+            "oldest_pending_age_seconds": summary["oldest_pending_age_seconds"],
+            "orders_written": orders_by_store.get(current_store_id, 0),
+            "refresh_completed": summary["refresh_completed"],
+            "orders_dead": summary["orders_dead"],
+            "refresh_success_rate": summary["refresh_success_rate"],
+            "end_to_end_p95_ms": summary["end_to_end_p95_ms"],
+            "end_to_end_samples": summary["end_to_end_samples"],
+            "backfill_watermark": checkpoints.get(current_store_id),
+            "last_event_at": latest_event_by_store.get(current_store_id),
+        }
+        if include_durations:
+            store_item["_e2e_durations_ms"] = summary["_e2e_durations_ms"]
+        store_payloads.append(store_item)
 
     tenant_summary = _summarize_queue(pending_queue, window_queue, now=now)
-    return {
-        "tenant_id": str(tenant_id),
-        "tenant_name": tenant_name,
-        "instance_id": str(instance_id),
-        "instance_name": instance_name,
-        "instance_status": instance_status,
+    snapshot: dict[str, Any] = {
         "events_received": sum(received_by_store.values()),
         "events_pending": sum(pending_events_by_store.values()),
         "events_failed": sum(failed_events_by_store.values()),
@@ -533,7 +530,269 @@ def _collect_tenant_metrics(
         "last_event_at": _iso(_as_datetime(latest_event_at)),
         "outbox_failed": outbox_failed,
         "stores": store_payloads,
-        "_e2e_durations_ms": tenant_summary["_e2e_durations_ms"],
+    }
+    if include_durations:
+        snapshot["_e2e_durations_ms"] = tenant_summary["_e2e_durations_ms"]
+    return snapshot
+
+
+def _select_window_metrics(
+    windows: Mapping[str, Any], window_seconds: int
+) -> Mapping[str, Any] | None:
+    target = str(int(window_seconds))
+    exact = windows.get(target)
+    if isinstance(exact, Mapping):
+        return exact
+    numeric: list[tuple[int, Mapping[str, Any]]] = []
+    for raw_key, value in windows.items():
+        if not isinstance(value, Mapping):
+            continue
+        try:
+            parsed = int(str(raw_key).strip())
+        except (TypeError, ValueError):
+            continue
+        if parsed > 0:
+            numeric.append((parsed, value))
+    if not numeric:
+        return None
+    numeric.sort(key=lambda item: item[0])
+    for key, value in numeric:
+        if key >= int(window_seconds):
+            return value
+    return numeric[-1][1]
+
+
+def _pick_independent_snapshot(
+    nodes: Sequence[Any], expected_tenant_id: int
+) -> tuple[Mapping[str, Any] | None, datetime | None]:
+    best_snapshot: Mapping[str, Any] | None = None
+    best_ts: datetime | None = None
+    best_online = -1
+    expected_str = str(int(expected_tenant_id))
+    for node in nodes:
+        metadata = getattr(node, "metadata_json", None)
+        if not isinstance(metadata, Mapping):
+            continue
+        raw = metadata.get("webhook_metrics")
+        if not isinstance(raw, Mapping):
+            continue
+        raw_tid = str(raw.get("tenant_id") or "").strip()
+        if raw_tid and raw_tid != expected_str:
+            continue
+        windows = raw.get("windows")
+        if not isinstance(windows, Mapping) or not windows:
+            continue
+        ts = _as_datetime(raw.get("collected_at")) or _as_datetime(raw.get("reported_at"))
+        is_online = 1 if str(getattr(node, "status", "") or "").lower() == "online" else 0
+        rank = (1 if ts is not None else 0, ts or datetime.min, is_online)
+        best_rank = (1 if best_ts is not None else 0, best_ts or datetime.min, best_online)
+        if best_snapshot is None or rank > best_rank:
+            best_snapshot = raw
+            best_ts = ts
+            best_online = is_online
+    return best_snapshot, best_ts
+
+
+def _collect_independent_tenant_metrics(
+    center: Any,
+    *,
+    instance: Any,
+    tenant_name: str,
+    window_seconds: int,
+    now: datetime,
+    store_id: int | None = None,
+) -> dict[str, Any]:
+    """读取独立部署实例 Agent 上报的 Webhook 快照，绝不读取中心本地租户库。"""
+    from app.modules.ops.models_center import ServerNode
+
+    tenant_id = int(instance.tenant_id)
+    instance_id = int(instance.id)
+    base: dict[str, Any] = {
+        "tenant_id": str(tenant_id),
+        "tenant_name": tenant_name,
+        "instance_id": str(instance_id),
+        "instance_name": str(getattr(instance, "name", "") or ""),
+        "instance_status": str(getattr(instance, "status", "") or ""),
+        "deployment_mode": "independent",
+    }
+    nodes = (
+        center.execute(
+            select(ServerNode)
+            .where(
+                ServerNode.instance_id == instance_id,
+                ServerNode.enrolled_at.is_not(None),
+                ServerNode.status != "pending",
+            )
+            .order_by(ServerNode.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    snapshot, ts = _pick_independent_snapshot(nodes, tenant_id)
+    selected = (
+        _select_window_metrics(snapshot["windows"], window_seconds)
+        if snapshot is not None
+        else None
+    )
+    if snapshot is None or selected is None:
+        return {
+            **base,
+            "data_source": "independent_unreported",
+            "reported_at": None,
+            "stale": False,
+            "status_notice": "独立部署实例，等待 Agent 上报 Webhook 指标",
+            "error": "",
+            "events_received": None,
+            "events_pending": None,
+            "events_failed": None,
+            "orders_pending": None,
+            "oldest_pending_age_seconds": None,
+            "orders_written": None,
+            "refresh_completed": None,
+            "orders_dead": None,
+            "refresh_success_rate": None,
+            "end_to_end_p95_ms": None,
+            "end_to_end_samples": None,
+            "backfill_watermark": None,
+            "last_event_at": None,
+            "outbox_failed": 0,
+            "stores": [],
+        }
+
+    stale = ts is None or (now - ts).total_seconds() > AGENT_REPORT_STALE_SECONDS
+    raw_stores = selected.get("stores")
+    store_payloads: list[dict[str, Any]] = []
+    if isinstance(raw_stores, list):
+        for item in raw_stores:
+            if not isinstance(item, Mapping):
+                continue
+            item_sid = str(item.get("store_id") or "")
+            if store_id is not None and item_sid != str(store_id):
+                continue
+            store_payloads.append(
+                {
+                    "store_id": item_sid,
+                    "store_name": str(item.get("store_name") or ""),
+                    "external_store_id": str(item.get("external_store_id") or ""),
+                    "events_received": _safe_int(item.get("events_received")),
+                    "events_pending": _safe_int(item.get("events_pending")),
+                    "events_failed": _safe_int(item.get("events_failed")),
+                    "orders_pending": _safe_int(item.get("orders_pending")),
+                    "oldest_pending_age_seconds": (
+                        _safe_int(item["oldest_pending_age_seconds"])
+                        if item.get("oldest_pending_age_seconds") is not None
+                        else None
+                    ),
+                    "orders_written": _safe_int(item.get("orders_written")),
+                    "refresh_completed": _safe_int(item.get("refresh_completed")),
+                    "orders_dead": _safe_int(item.get("orders_dead")),
+                    "refresh_success_rate": item.get("refresh_success_rate"),
+                    "end_to_end_p95_ms": item.get("end_to_end_p95_ms"),
+                    "end_to_end_samples": _safe_int(item.get("end_to_end_samples")),
+                    "backfill_watermark": item.get("backfill_watermark"),
+                    "last_event_at": item.get("last_event_at"),
+                }
+            )
+
+    if store_id is not None:
+        matched = store_payloads[0] if store_payloads else None
+        top_fields: dict[str, Any] = {
+            "events_received": matched["events_received"] if matched else 0,
+            "events_pending": matched["events_pending"] if matched else 0,
+            "events_failed": matched["events_failed"] if matched else 0,
+            "orders_pending": matched["orders_pending"] if matched else 0,
+            "oldest_pending_age_seconds": (
+                matched["oldest_pending_age_seconds"] if matched else None
+            ),
+            "orders_written": matched["orders_written"] if matched else 0,
+            "refresh_completed": matched["refresh_completed"] if matched else 0,
+            "orders_dead": matched["orders_dead"] if matched else 0,
+            "refresh_success_rate": matched["refresh_success_rate"] if matched else None,
+            "end_to_end_p95_ms": matched["end_to_end_p95_ms"] if matched else None,
+            "end_to_end_samples": matched["end_to_end_samples"] if matched else 0,
+            "backfill_watermark": matched["backfill_watermark"] if matched else None,
+            "last_event_at": matched["last_event_at"] if matched else None,
+        }
+    else:
+        top_fields = {
+            "events_received": _safe_int(selected.get("events_received")),
+            "events_pending": _safe_int(selected.get("events_pending")),
+            "events_failed": _safe_int(selected.get("events_failed")),
+            "orders_pending": _safe_int(selected.get("orders_pending")),
+            "oldest_pending_age_seconds": (
+                _safe_int(selected["oldest_pending_age_seconds"])
+                if selected.get("oldest_pending_age_seconds") is not None
+                else None
+            ),
+            "orders_written": _safe_int(selected.get("orders_written")),
+            "refresh_completed": _safe_int(selected.get("refresh_completed")),
+            "orders_dead": _safe_int(selected.get("orders_dead")),
+            "refresh_success_rate": selected.get("refresh_success_rate"),
+            "end_to_end_p95_ms": selected.get("end_to_end_p95_ms"),
+            "end_to_end_samples": _safe_int(selected.get("end_to_end_samples")),
+            "backfill_watermark": selected.get("backfill_watermark"),
+            "last_event_at": selected.get("last_event_at"),
+        }
+
+    return {
+        **base,
+        "data_source": "agent_stale" if stale else "agent_report",
+        "reported_at": _iso(ts),
+        "stale": stale,
+        "status_notice": (
+            f"独立实例指标已超过 {AGENT_REPORT_STALE_SECONDS // 60} 分钟未更新"
+            if stale
+            else ""
+        ),
+        "error": "",
+        **top_fields,
+        "outbox_failed": _safe_int(selected.get("outbox_failed")),
+        "stores": store_payloads,
+    }
+
+
+def _collect_tenant_metrics(
+    center,
+    *,
+    tenant_id: int,
+    tenant_name: str,
+    instance_id: int,
+    instance_name: str,
+    instance_status: str,
+    since: datetime,
+    now: datetime,
+    store_id: int | None = None,
+) -> dict[str, Any]:
+    from app.db.session import tenant_session
+    from app.modules.identity.service import load_tenant_db_route
+
+    route = load_tenant_db_route(center, tenant_id)
+    if route is None:
+        raise RuntimeError("租户数据库路由不可用")
+
+    with tenant_session(route) as db:
+        snapshot = collect_tenant_webhook_snapshot(
+            db,
+            tenant_id=tenant_id,
+            since=since,
+            now=now,
+            store_id=store_id,
+            include_durations=True,
+        )
+
+    return {
+        "tenant_id": str(tenant_id),
+        "tenant_name": tenant_name,
+        "instance_id": str(instance_id),
+        "instance_name": instance_name,
+        "instance_status": instance_status,
+        "deployment_mode": "shared",
+        "data_source": "center_db",
+        "reported_at": None,
+        "stale": False,
+        "status_notice": "",
+        "error": "",
+        **snapshot,
     }
 
 

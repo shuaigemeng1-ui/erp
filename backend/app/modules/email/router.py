@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Path
 from pydantic import BaseModel, ConfigDict
 
@@ -18,12 +20,18 @@ class EmailProfileOut(BaseModel):
     id: IdStr
 
 
+class EmailProfileListOut(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    profiles: list[EmailProfileOut]
+    providers: list[dict[str, Any]]
+
+
 class EmailTestOut(BaseModel):
     model_config = ConfigDict(extra="allow")
     sent: bool = True
 
 
-@router.get("/email-profiles", summary="邮件服务账号列表", response_model=ApiEnvelope[list[EmailProfileOut]])
+@router.get("/email-profiles", summary="邮件服务账号列表", response_model=ApiEnvelope[EmailProfileListOut])
 def list_email_profiles(center: CenterDb, _: PlatformAdmin):
     return success(service.list_profiles(center))
 

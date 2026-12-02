@@ -550,13 +550,42 @@ def test_websocket_closes_with_4428_without_step_up(monkeypatch):
     )
     client = TestClient(main_module.app)
     client.cookies.set("vs_session", "sid")
-    with pytest.raises(WebSocketDisconnect) as exc_info:
-        with client.websocket_connect(
-            "/api/v1/platform/nodes/1/ssh/ws",
-            headers={"origin": "http://127.0.0.1:5173"},
-        ):
-            pass
+    with client.websocket_connect(
+        "/api/v1/platform/nodes/1/ssh/ws",
+        headers={"origin": "http://127.0.0.1:5173"},
+    ) as websocket:
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            websocket.receive_text()
     assert exc_info.value.code == 4428
+
+
+def test_websocket_closes_with_4404_with_message_when_prepare_fails(monkeypatch):
+    from fastapi.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+
+    import app.main as main_module
+
+    _patch_ws_helpers(
+        monkeypatch,
+        open_result={"node_id": 1, "client": object(), "channel": _FakeChannel(), "host": "10.0.0.8"},
+        step_up=True,
+    )
+
+    def _raise_prepare(node_id):  # noqa: ANN001
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请先显式配置服务器 SSH 主机地址")
+
+    monkeypatch.setattr(service, "ssh_prepare_terminal", _raise_prepare)
+    client = TestClient(main_module.app)
+    client.cookies.set("vs_session", "sid")
+    with client.websocket_connect(
+        "/api/v1/platform/nodes/1/ssh/ws",
+        headers={"origin": "http://127.0.0.1:5173"},
+    ) as websocket:
+        message = websocket.receive_text()
+        assert "请先显式配置服务器 SSH 主机地址" in message
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            websocket.receive_text()
+    assert exc_info.value.code == 4404
 
 
 def test_node_token_hmac_hash_and_legacy_sha256_upgrade(center):

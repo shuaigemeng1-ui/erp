@@ -511,16 +511,21 @@ async def node_ssh_websocket(websocket: WebSocket, node_id: int) -> None:
         return
     step_up_ok = await run_in_threadpool(redis_core.has_step_up_grant, session_id, user_id)
     if not step_up_ok:
-        await websocket.close(code=4428)
+        await websocket.accept()
+        await websocket.close(code=4428, reason="step_up_required")
         return
     ip = websocket.client.host if websocket.client is not None else ""
     try:
         await run_in_threadpool(service.ssh_prepare_terminal, node_id)
-    except AppError:
+    except AppError as exc:
+        await websocket.accept()
+        await websocket.send_text(f"\r\n{exc.message}\r\n")
         await websocket.close(code=4404)
         return
     except Exception:
         logger.warning("SSH WS 目标不可用 node=%s", node_id, exc_info=True)
+        await websocket.accept()
+        await websocket.send_text("\r\n节点当前不可通过 SSH 访问\r\n")
         await websocket.close(code=4404)
         return
 

@@ -154,6 +154,22 @@ class RoleDeleteOut(BaseModel):
     id: IdStr
 
 
+class PermissionItemOut(BaseModel):
+    code: str
+    name: str
+
+
+class PermissionGroupOut(BaseModel):
+    code: str
+    name: str
+    permissions: list[PermissionItemOut]
+
+
+class PermissionCatalogOut(BaseModel):
+    groups: list[PermissionGroupOut]
+    permissions: list[str]
+
+
 def _client_ip(request: Request) -> str:
     return request.client.host if request.client else ""
 
@@ -538,7 +554,7 @@ def delete_role(
     return success({"deleted": True, "id": str(role_id)})
 
 
-@tenant_router.get("/tenants/{tenant_id}/permissions", summary="权限编码目录", response_model=ApiEnvelope[list[dict[str, object]]])
+@tenant_router.get("/tenants/{tenant_id}/permissions", summary="权限编码目录", response_model=ApiEnvelope[PermissionCatalogOut])
 def permission_catalogue(
     ctx: TenantCtx,
     snapshot: AccessSnapshotDep,

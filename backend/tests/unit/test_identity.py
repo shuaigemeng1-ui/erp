@@ -82,6 +82,17 @@ def test_permission_catalogue_items_have_chinese_names() -> None:
             assert any("\u4e00" <= char <= "\u9fff" for char in item["name"])
 
 
+def test_permission_catalogue_response_model_matches_service_payload() -> None:
+    from app.core.http import ApiEnvelope, success
+    from app.modules.identity import service
+    from app.modules.identity.router import PermissionCatalogOut
+
+    payload = service.permission_codes_catalog()
+    validated = ApiEnvelope[PermissionCatalogOut].model_validate(success(payload))
+    assert validated.data.groups
+    assert set(validated.data.permissions) == ALL_PERMISSIONS
+
+
 def test_predefined_roles_cover_expected_permissions() -> None:
     assert set(PREDEFINED_ROLE_PERMISSIONS) == {item.value for item in PredefinedRoleCode}
     assert PREDEFINED_ROLE_PERMISSIONS[PredefinedRoleCode.OWNER] == ALL_PERMISSIONS

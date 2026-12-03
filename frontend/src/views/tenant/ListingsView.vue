@@ -184,13 +184,14 @@ const spuRows = computed<SpuListing[]>(() => {
     list.push(row)
     groups.set(key, list)
   }
-  return Array.from(groups.values()).map((children) => {
+  return Array.from(groups.entries()).map(([groupKey, children]) => {
     const first = children[0]
     const prices = children
       .map((item) => Number(item.price))
       .filter((value) => Number.isFinite(value))
     return {
       ...first,
+      id: `spu:${groupKey}`,
       children,
       sku_count: children.length,
       total_stock: children.reduce((sum, item) => sum + Number(item.remote_stock ?? 0), 0),

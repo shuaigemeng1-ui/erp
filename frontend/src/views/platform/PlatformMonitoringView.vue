@@ -2,10 +2,11 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Refresh } from '@element-plus/icons-vue'
-import { useMonitoringOverview } from '@/composables/useMonitoringOverview'
+import { opsApi } from '@/api/ops'
 import PageHeader from '@/components/common/PageHeader.vue'
-import MonitoringOverviewPanel from '@/components/ops/MonitoringOverviewPanel.vue'
+import StatusBoardPanel from '@/components/ops/StatusBoardPanel.vue'
 import PlatformWebhookMonitorPanel from './PlatformWebhookMonitorPanel.vue'
+import type { OpsStatusBoard, OpsStatusRange } from '@/types/ops'
 
 type MonitoringTab = 'overview' | 'webhook'
 
@@ -31,21 +32,26 @@ watch(
   },
 )
 
-const {
-  monitoringLoading,
-  monitoringComponents,
-  monitoringDerived,
-  monitoringOverall,
-  businessPerformance,
-  publicProbes,
-  monitoringCheckedAt,
-  showMonitoring,
-  performanceRoutes,
-  loadMonitoring,
-} = useMonitoringOverview()
+const statusRange = ref<OpsStatusRange>('7d')
+const boardLoading = ref(false)
+const board = ref<OpsStatusBoard | null>(null)
+
+async function loadBoard(): Promise<void> {
+  boardLoading.value = true
+  try {
+    board.value = await opsApi.statusBoard(statusRange.value)
+  } finally {
+    boardLoading.value = false
+  }
+}
+
+function onRangeChange(next: OpsStatusRange): void {
+  statusRange.value = next
+  void loadBoard()
+}
 
 onMounted(() => {
-  void loadMonitoring()
+  void loadBoard()
 })
 </script>
 
@@ -53,38 +59,33 @@ onMounted(() => {
   <div class="monitoring-page">
     <PageHeader
       title="监控与同步"
-      subtitle="查看全平台基础组件健康、接口响应性能，以及 TikTok Webhook 全链路同步状态。"
+      subtitle="可视化查看服务可用性时间轴、TikTok Webhook 成功率、业务 HTTP 请求性能与核心节点健康。"
     >
       <template #actions>
         <el-button
           v-if="activeTab === 'overview'"
           :icon="Refresh"
-          :loading="monitoringLoading"
-          @click="loadMonitoring()"
+          :loading="boardLoading"
+          @click="loadBoard()"
         >
-          刷新监控
+          刷新状态
         </el-button>
       </template>
     </PageHeader>
 
     <el-tabs v-model="activeTab" class="monitoring-tabs">
-      <el-tab-pane label="系统健康与性能" name="overview">
-        <MonitoringOverviewPanel
-          variant="card"
-          :loading="monitoringLoading"
-          :overall="monitoringOverall"
-          :checked-at="monitoringCheckedAt"
-          :components="monitoringComponents"
-          :derived="monitoringDerived"
-          :performance="businessPerformance"
-          :routes="performanceRoutes"
-          :public-probes="publicProbes"
-          :show-monitoring="showMonitoring"
-          @refresh="loadMonitoring()"
+      <el-tab-pane label="服务状态总览" name="overview">
+        <StatusBoardPanel
+          :board="board"
+          :range="statusRange"
+          :loading="boardLoading"
+          @update:range="onRangeChange"
+          @refresh="loadBoard()"
+          @open-webhook="activeTab = 'webhook'"
         />
       </el-tab-pane>
 
-      <el-tab-pane label="TikTok Webhook 同步" name="webhook" lazy>
+      <el-tab-pane label="TikTok Webhook 同步明细" name="webhook" lazy>
         <PlatformWebhookMonitorPanel />
       </el-tab-pane>
     </el-tabs>

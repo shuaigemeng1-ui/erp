@@ -785,3 +785,106 @@ def test_run_center_maintenance_enqueues_probe_without_blocking(center, monkeypa
     assert result["probe_deferred"] == 0
     assert captured["ids"] == [1]
     service._last_probe_at = None
+
+
+# --------------------------------------------------------------------------- 服务状态看板
+def test_status_board_aggregates_services_and_handles_empty_history(center, monkeypatch):
+    from app.modules.ops import status_board
+    from app.modules.ops.models_center import NodeCheck
+
+    node = seed_node(center)
+    now = _now()
+    center.add(
+        NodeCheck(
+            node_id=node.id,
+            checked_at=now - timedelta(minutes=10),
+            target="api",
+            url="https://demo.example.com/readyz",
+            ok=True,
+            status_code=200,
+            latency_ms=42,
+        )
+    )
+    center.commit()
+
+    monkeypatch.setattr(
+        monitoring,
+        "components_status",
+        lambda c, **k: [
+            {"name": "identity_db", "label": "身份库", "status": "ok", "message": "正常", "latency_ms": 2},
+            {"name": "redis", "label": "Redis", "status": "ok", "message": "正常", "latency_ms": 1},
+            {"name": "worker", "label": "Worker", "status": "ok", "message": "心跳正常"},
+            {"name": "scheduler", "label": "调度器", "status": "ok", "message": "心跳正常"},
+        ],
+    )
+    monkeypatch.setattr(
+        status_board.webhook_metrics,
+        "webhook_metrics",
+        lambda c, **k: {
+            "gateway": {"available": True, "delivered": 99, "dead": 1, "unroutable": 0, "pending": 0, "last_delivery_latency_ms": 120},
+            "totals": {"refresh_completed": 10, "orders_dead": 0, "orders_written": 10, "orders_pending": 0},
+        },
+    )
+    monkeypatch.setattr(
+        status_board.performance,
+        "_load_window_increments",
+        lambda window_seconds: ({}, False, ""),
+    )
+    monkeypatch.setattr(
+        status_board.performance,
+        "business_requests_overview",
+        lambda window_seconds: {"request_count": 200, "error_5xx": 1, "p95_ms": 48.0, "routes": []},
+    )
+    monkeypatch.setattr(
+        status_board.performance,
+        "performance_overview",
+        lambda window_seconds: {"request_count": 250, "error_5xx": 1, "p95_ms": 45.0, "routes": []},
+    )
+
+    board_7d = status_board.status_board(center, range_key="7d", now=now)
+    assert board_7d["overall"] == "minor" or board_7d["overall"] in ("healthy", "degraded")
+    assert len(board_7d["services"]) == 5
+    assert [s["key"] for s in board_7d["services"]] == [
+        "webhook_pipeline",
+        "business_api",
+        "public_edge",
+        "server_nodes",
+        "core_infra",
+    ]
+    for svc in board_7d["services"]:
+        assert len(svc["buckets"]) == 84
+    assert board_7d["kpis"]["webhook_delivered"] == 99
+    assert board_7d["kpis"]["webhook_failed"] == 1
+    assert board_7d["kpis"]["webhook_success_rate"] == 99.09
+    assert board_7d["kpis"]["business_success_rate"] == 99.5
+    assert board_7d["kpis"]["public_availability_pct"] == 100.0
+
+    board_24h = status_board.status_board(center, range_key="24h", now=now)
+    assert len(board_24h["services"][0]["buckets"]) == 72
+
+    board_30d = status_board.status_board(center, range_key="30d", now=now)
+    assert len(board_30d["services"][0]["buckets"]) == 90
+
+
+def test_status_board_fail_open_on_webhook_and_redis_errors(center, monkeypatch):
+    from app.modules.ops import status_board
+
+    monkeypatch.setattr(
+        monitoring,
+        "components_status",
+        lambda c, **k: [{"name": "identity_db", "label": "身份库", "status": "ok", "message": "正常", "latency_ms": 1}],
+    )
+    monkeypatch.setattr(
+        status_board.webhook_metrics,
+        "webhook_metrics",
+        lambda c, **k: (_ for _ in ()).throw(RuntimeError("gateway timeout")),
+    )
+    monkeypatch.setattr(
+        status_board.performance,
+        "_load_window_increments",
+        lambda window_seconds: (_ for _ in ()).throw(RuntimeError("redis down")),
+    )
+
+    board = status_board.status_board(center, range_key="24h")
+    assert len(board["services"]) == 5
+    assert all(b["status"] == "no_data" for b in board["services"][2]["buckets"])

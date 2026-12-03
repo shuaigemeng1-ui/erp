@@ -14,6 +14,8 @@ import type {
   OpsPerformanceSummary,
   OpsProbeLatency,
   OpsProbeResult,
+  OpsStatusBoard,
+  OpsStatusRange,
   OpsWebhookMetrics,
 } from '@/types/ops'
 
@@ -80,6 +82,15 @@ export const opsMonitoringApi = {
       }
     }
     return null
+  },
+
+  /** 服务状态看板（可用性时间轴、Webhook 成功率与业务请求） */
+  statusBoard(range: OpsStatusRange = '7d', silent = false): Promise<OpsStatusBoard> {
+    return http.get<OpsStatusBoard>(
+      '/platform/monitoring/status-board',
+      { range },
+      { silent },
+    )
   },
 
   /** 实例维护窗口（现有接口）：兼容旧后端/空列表。 */

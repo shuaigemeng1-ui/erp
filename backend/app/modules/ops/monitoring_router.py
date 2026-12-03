@@ -11,12 +11,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import CenterDb, PlatformViewer
 from app.core.http import ApiEnvelope, success
-from app.modules.ops import monitoring
+from app.modules.ops import monitoring, status_board
 
 router = APIRouter(prefix="/monitoring", tags=["platform-monitoring"])
 
@@ -28,9 +28,25 @@ class MonitoringOverviewOut(BaseModel):
     components: list[dict] = []
 
 
+class StatusBoardOut(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    overall: str = "healthy"
+    range: str = "7d"
+    services: list[dict] = []
+
+
 @router.get("/overview", summary="监控总览（分项状态/性能/公网探测）", response_model=ApiEnvelope[MonitoringOverviewOut])
 def monitoring_overview(center: CenterDb, _: PlatformViewer) -> dict:
     return success(monitoring.monitoring_overview(center))
+
+
+@router.get("/status-board", summary="服务状态看板（可用性时间轴/Webhook成功率/业务请求）", response_model=ApiEnvelope[StatusBoardOut])
+def monitoring_status_board(
+    center: CenterDb,
+    _: PlatformViewer,
+    range: str = Query("7d", pattern="^(24h|7d|30d)$", description="时间范围：24h / 7d / 30d"),
+) -> dict:
+    return success(status_board.status_board(center, range_key=range))
 
 
 @router.get("/status", summary="监控分项状态（兼容契约）", response_model=ApiEnvelope[MonitoringOverviewOut])

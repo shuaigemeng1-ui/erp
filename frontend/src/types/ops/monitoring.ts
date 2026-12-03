@@ -246,3 +246,74 @@ export interface OpsMaintenanceWindowPayload {
   ends_at: string
   reason?: string
 }
+
+export type OpsStatusRange = '24h' | '7d' | '30d'
+
+export type OpsStatusBucketStatus = 'operational' | 'minor' | 'degraded' | 'outage' | 'no_data'
+
+export interface OpsStatusBucket {
+  start: string
+  end: string
+  status: OpsStatusBucketStatus
+  rate_pct: number | null
+  total: number
+  failed: number
+  avg_ms: number | null
+  p95_ms: number | null
+  note: string
+}
+
+export interface OpsStatusSubComponent {
+  key: string
+  name: string
+  status: OpsStatusBucketStatus | 'unknown'
+  availability_pct: number | null
+  summary: string
+  buckets: OpsStatusBucket[]
+}
+
+export interface OpsStatusService {
+  key: string
+  name: string
+  description: string
+  metric_label: string
+  status: OpsStatusBucketStatus | 'unknown'
+  availability_pct: number | null
+  summary: string
+  buckets: OpsStatusBucket[]
+  components: OpsStatusSubComponent[]
+}
+
+export interface OpsStatusBoardKpis {
+  webhook_success_rate: number | null
+  webhook_delivered: number
+  webhook_failed: number
+  webhook_pending: number
+  webhook_orders_written: number
+  business_success_rate: number | null
+  business_requests: number
+  business_5xx: number
+  business_p95_ms: number | null
+  public_availability_pct: number | null
+  probe_samples: number
+  probe_avg_ms: number | null
+  open_alerts: number
+  online_nodes: number
+  total_nodes: number
+}
+
+export interface OpsStatusBoard {
+  overall: OpsMonitoringOverall
+  overall_title: string
+  overall_subtitle: string
+  checked_at: string
+  range: OpsStatusRange
+  range_label: string
+  period_start: string
+  period_end: string
+  bucket_minutes: number
+  kpis: OpsStatusBoardKpis
+  services: OpsStatusService[]
+  top_routes: OpsPerformanceRoute[]
+  components: OpsMonitorComponentRaw[]
+}

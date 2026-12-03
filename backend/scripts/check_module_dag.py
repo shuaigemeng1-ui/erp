@@ -31,6 +31,7 @@ MODULE_LAYERS: dict[str, int] = {
     "tasks": 5,
     "channels": 6,
     "sales": 7,
+    "after_sales": 8,
     "platform": 8,
     "ops": 8,
 }

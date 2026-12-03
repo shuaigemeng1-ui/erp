@@ -27,6 +27,11 @@ class Permission(StrEnum):
     # 订单
     ORDER_READ = "order.read"
     ORDER_SYNC = "order.sync"
+    # 客服与售后
+    AFTER_SALES_READ = "after_sales.read"
+    AFTER_SALES_CREATE = "after_sales.create"
+    AFTER_SALES_APPROVE = "after_sales.approve"
+    AFTER_SALES_TIKTOK_MANAGE = "after_sales.tiktok.manage"
     # 库存推送
     STOCK_PUSH = "stock.push"
     # 成员与授权
@@ -90,6 +95,9 @@ PREDEFINED_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         {
             Permission.ORDER_READ,
             Permission.ORDER_SYNC,
+            Permission.AFTER_SALES_READ,
+            Permission.AFTER_SALES_CREATE,
+            Permission.AFTER_SALES_TIKTOK_MANAGE,
             Permission.STOCK_PUSH,
             Permission.CATALOG_PRODUCT_READ,
             Permission.INVENTORY_READ,
@@ -113,6 +121,7 @@ PREDEFINED_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             Permission.CATALOG_PRODUCT_READ,
             Permission.INVENTORY_READ,
             Permission.ORDER_READ,
+            Permission.AFTER_SALES_READ,
             Permission.STORE_READ,
             Permission.CHANNEL_LISTING_READ,
             Permission.MEMBER_READ,

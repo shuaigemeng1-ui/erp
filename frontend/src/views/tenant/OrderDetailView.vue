@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { Refresh } from '@element-plus/icons-vue'
+import { Plus, Refresh } from '@element-plus/icons-vue'
 import { useTenantStore } from '@/stores/tenant'
 import PageHeader from '@/components/common/PageHeader.vue'
 import OrderSummaryCard from '@/components/sales/OrderSummaryCard.vue'
@@ -11,19 +11,24 @@ import OrderPaymentSection from '@/components/sales/OrderPaymentSection.vue'
 import OrderHistorySection from '@/components/sales/OrderHistorySection.vue'
 import OrderStockEffectsSection from '@/components/sales/OrderStockEffectsSection.vue'
 import OrderRawSection from '@/components/sales/OrderRawSection.vue'
+import OrderAfterSalesSection from '@/components/sales/OrderAfterSalesSection.vue'
+import AfterSalesFormDialog from '@/components/sales/AfterSalesFormDialog.vue'
 import { orderStatusLabel, orderStatusType } from '@/utils/orderStatus'
-import type { OrderSummary } from '@/types'
+import type { AfterSalesTicket, OrderSummary } from '@/types'
 
 const route = useRoute()
 const tenant = useTenantStore()
 
 const tenantId = computed(() => tenant.requireTenantId())
 const orderId = computed(() => String(route.params.orderId ?? ''))
+const canCreateAfterSales = computed(() => tenant.has('after_sales.create'))
+const canReadAfterSales = computed(() => tenant.has('after_sales.read'))
 const summaryMeta = ref<OrderSummary | null>(null)
 
 const sectionExpanded = reactive({
   items: true,
   fulfillment: true,
+  afterSales: true,
   payment: true,
   history: true,
   stock: true,
@@ -34,6 +39,7 @@ const allExpanded = computed(
   () =>
     sectionExpanded.items &&
     sectionExpanded.fulfillment &&
+    sectionExpanded.afterSales &&
     sectionExpanded.payment &&
     sectionExpanded.history &&
     sectionExpanded.stock,
@@ -43,6 +49,7 @@ function toggleAllSections(): void {
   const next = !allExpanded.value
   sectionExpanded.items = next
   sectionExpanded.fulfillment = next
+  sectionExpanded.afterSales = next
   sectionExpanded.payment = next
   sectionExpanded.history = next
   sectionExpanded.stock = next
@@ -52,10 +59,29 @@ function toggleAllSections(): void {
 const summaryRef = ref<InstanceType<typeof OrderSummaryCard> | null>(null)
 const itemsRef = ref<InstanceType<typeof OrderItemsSection> | null>(null)
 const fulfillmentRef = ref<InstanceType<typeof OrderFulfillmentSection> | null>(null)
+const afterSalesRef = ref<InstanceType<typeof OrderAfterSalesSection> | null>(null)
 const paymentRef = ref<InstanceType<typeof OrderPaymentSection> | null>(null)
 const historyRef = ref<InstanceType<typeof OrderHistorySection> | null>(null)
 const stockRef = ref<InstanceType<typeof OrderStockEffectsSection> | null>(null)
 const rawRef = ref<InstanceType<typeof OrderRawSection> | null>(null)
+
+const afterSalesDialogVisible = ref(false)
+const editingAfterSales = ref<AfterSalesTicket | null>(null)
+
+function openCreateAfterSales(): void {
+  editingAfterSales.value = null
+  afterSalesDialogVisible.value = true
+}
+
+function openEditAfterSales(ticket: AfterSalesTicket): void {
+  editingAfterSales.value = ticket
+  afterSalesDialogVisible.value = true
+}
+
+function onAfterSalesSaved(): void {
+  sectionExpanded.afterSales = true
+  void afterSalesRef.value?.reload()
+}
 
 const refreshingAll = ref(false)
 
@@ -66,6 +92,7 @@ async function refreshAll(): Promise<void> {
       summaryRef.value?.reload() ?? Promise.resolve(),
       itemsRef.value?.reload() ?? Promise.resolve(),
       fulfillmentRef.value?.reload() ?? Promise.resolve(),
+      afterSalesRef.value?.reload() ?? Promise.resolve(),
       paymentRef.value?.reload() ?? Promise.resolve(),
       historyRef.value?.reload() ?? Promise.resolve(),
       stockRef.value?.reload() ?? Promise.resolve(),
@@ -84,7 +111,7 @@ async function refreshAll(): Promise<void> {
   <div class="order-detail-page">
     <PageHeader
       :title="summaryMeta ? `订单 ${summaryMeta.external_order_no}` : `订单 #${orderId}`"
-      subtitle="按业务模块独立加载与折叠：概览、商品明细、履约物流、金额拆解、状态流转与库存影响。"
+      subtitle="按业务模块独立加载与折叠：概览、商品明细、履约物流、售后处理、金额拆解、状态流转与库存影响。"
       back-to="/orders"
     >
       <template #badge>
@@ -93,10 +120,18 @@ async function refreshAll(): Promise<void> {
         </el-tag>
       </template>
       <template #actions>
+        <el-button
+          v-if="canCreateAfterSales"
+          type="primary"
+          :icon="Plus"
+          @click="openCreateAfterSales"
+        >
+          新建售后
+        </el-button>
         <el-button @click="toggleAllSections">
           {{ allExpanded ? '全部收起' : '全部展开' }}
         </el-button>
-        <el-button type="primary" plain :icon="Refresh" :loading="refreshingAll" @click="refreshAll">
+        <el-button plain :icon="Refresh" :loading="refreshingAll" @click="refreshAll">
           刷新全部
         </el-button>
       </template>
@@ -125,6 +160,16 @@ async function refreshAll(): Promise<void> {
             v-model:expanded="sectionExpanded.fulfillment"
             :tenant-id="tenantId"
             :order-id="orderId"
+          />
+
+          <OrderAfterSalesSection
+            v-if="canReadAfterSales"
+            ref="afterSalesRef"
+            v-model:expanded="sectionExpanded.afterSales"
+            :tenant-id="tenantId"
+            :order-id="orderId"
+            @create="openCreateAfterSales"
+            @edit-ticket="openEditAfterSales"
           />
 
           <OrderStockEffectsSection
@@ -159,6 +204,15 @@ async function refreshAll(): Promise<void> {
         </div>
       </div>
     </div>
+
+    <AfterSalesFormDialog
+      v-if="canCreateAfterSales"
+      v-model="afterSalesDialogVisible"
+      :tenant-id="tenantId"
+      :order-id="editingAfterSales?.order_id ?? orderId"
+      :editing-ticket="editingAfterSales"
+      @saved="onAfterSalesSaved"
+    />
   </div>
 </template>
 

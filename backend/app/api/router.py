@@ -17,6 +17,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.api.mode_guard import http_mode_guard, http_tenant_binding_guard
+from app.modules.after_sales.router import router as after_sales_router
 from app.modules.audit.router import router as audit_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.channels.authorization import router as authorization_router
@@ -56,6 +57,7 @@ guarded_http_router.include_router(catalog_router)
 guarded_http_router.include_router(inventory_router)
 guarded_http_router.include_router(channels_router)
 guarded_http_router.include_router(sales_router)
+guarded_http_router.include_router(after_sales_router)
 guarded_http_router.include_router(tasks_router)
 guarded_http_router.include_router(audit_router)
 guarded_http_router.include_router(integration_router)

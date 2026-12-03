@@ -4,11 +4,13 @@ import {
   DataBoard,
   DataLine,
   Document,
+  Finished,
   Goods,
   Key,
   Link,
   Monitor,
   OfficeBuilding,
+  Service,
   SetUp,
   Shop,
   Tickets,
@@ -46,6 +48,13 @@ export const tenantMenuGroups: MenuGroup[] = [
       { path: '/listings', title: '在线商品', icon: Link, permission: 'channel.listing.read' },
       { path: '/orders', title: '订单管理', icon: Tickets, permission: 'order.read' },
       { path: '/sync-runs', title: '同步任务', icon: Timer, permission: 'task.read' },
+    ],
+  },
+  {
+    title: '客服管理',
+    items: [
+      { path: '/service/tiktok-returns', title: 'TikTok 退款退货', icon: Service, permission: 'after_sales.read' },
+      { path: '/service/after-sales', title: '售后处理', icon: Finished, permission: 'after_sales.read' },
     ],
   },
   {

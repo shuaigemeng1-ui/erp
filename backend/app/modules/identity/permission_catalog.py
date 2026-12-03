@@ -68,6 +68,16 @@ PERMISSION_GROUPS: tuple[PermissionGroup, ...] = (
         ),
     ),
     PermissionGroup(
+        code="after_sales",
+        name="客服与售后",
+        items=(
+            PermissionItem("after_sales.read", "查看客服与售后"),
+            PermissionItem("after_sales.create", "新建与编辑售后处理"),
+            PermissionItem("after_sales.approve", "审批与删除售后处理"),
+            PermissionItem("after_sales.tiktok.manage", "同步与处理 TikTok 退款退货"),
+        ),
+    ),
+    PermissionGroup(
         code="member",
         name="成员与授权",
         items=(

@@ -23,6 +23,7 @@ from app.modules.inventory import models_tenant as _inventory_tenant  # noqa: F4
 from app.modules.ops import models_center as _ops_center  # noqa: F401,E402
 from app.modules.platform import models_center as _platform_center  # noqa: F401,E402
 from app.modules.sales import models_tenant as _sales_tenant  # noqa: F401,E402
+from app.modules.after_sales import models_tenant as _after_sales_tenant  # noqa: F401,E402
 from app.modules.storage import models_center as _storage_center  # noqa: F401,E402
 from app.modules.storage import models_tenant as _storage_tenant  # noqa: F401,E402
 from app.modules.tasks import models_center as _tasks_center  # noqa: F401,E402

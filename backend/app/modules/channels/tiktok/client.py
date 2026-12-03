@@ -338,6 +338,166 @@ class TikTokClient:
             body={"skus": skus},
         )
 
+    # ------------------------------------------------------------------ 退款退货（return_refund v202309）
+    def search_returns(
+        self,
+        *,
+        order_ids: list[str] | None = None,
+        return_ids: list[str] | None = None,
+        return_types: list[str] | None = None,
+        return_status: list[str] | None = None,
+        create_time_ge: int | None = None,
+        create_time_lt: int | None = None,
+        update_time_ge: int | None = None,
+        update_time_lt: int | None = None,
+        page_size: int = 50,
+        page_token: str = "",
+    ) -> dict[str, Any]:
+        """查询 TikTok 退款/退货/换货申请单。"""
+        params: dict[str, Any] = {"page_size": max(1, min(int(page_size), 50))}
+        if page_token:
+            params["page_token"] = page_token
+        body: dict[str, Any] = {}
+        if order_ids:
+            body["order_ids"] = list(order_ids)
+        if return_ids:
+            body["return_ids"] = list(return_ids)
+        if return_types:
+            body["return_types"] = list(return_types)
+        if return_status:
+            body["return_status"] = list(return_status)
+        if create_time_ge is not None:
+            body["create_time_ge"] = int(create_time_ge)
+        if create_time_lt is not None:
+            body["create_time_lt"] = int(create_time_lt)
+        if update_time_ge is not None:
+            body["update_time_ge"] = int(update_time_ge)
+        if update_time_lt is not None:
+            body["update_time_lt"] = int(update_time_lt)
+        return self.post("/return_refund/202309/returns/search", params=params, body=body)
+
+    def get_return_records(self, return_id: str) -> dict[str, Any]:
+        """获取售后单审核/沟通记录流水。"""
+        rid = str(return_id or "").strip()
+        if not rid:
+            raise TikTokApiError("退款退货单 ID 不能为空")
+        return self.get(f"/return_refund/202309/returns/{rid}/records")
+
+    def get_reject_reasons(
+        self, *, return_or_cancel_id: str, decision: str, locale: str = "zh-CN"
+    ) -> dict[str, Any]:
+        """获取指定单据及拒绝动作允许使用的平台拒绝原因字典。"""
+        rid = str(return_or_cancel_id or "").strip()
+        dec = str(decision or "").strip()
+        if not rid or not dec:
+            raise TikTokApiError("售后单 ID 与拒绝动作不能为空")
+        return self.get(
+            "/return_refund/202309/reject_reasons",
+            params={"return_or_cancel_id": rid, "decision": dec, "locale": locale},
+        )
+
+    def approve_return(
+        self,
+        return_id: str,
+        *,
+        decision: str,
+        buyer_keep_item: bool | None = None,
+        idempotency_key: str = "",
+    ) -> dict[str, Any]:
+        """同意买家退款/退货/收货申请。"""
+        rid = str(return_id or "").strip()
+        if not rid:
+            raise TikTokApiError("退款退货单 ID 不能为空")
+        params: dict[str, Any] = {}
+        if idempotency_key:
+            params["idempotency_key"] = idempotency_key
+        body: dict[str, Any] = {"decision": decision}
+        if buyer_keep_item is not None:
+            body["buyer_keep_item"] = bool(buyer_keep_item)
+        return self.post(
+            f"/return_refund/202309/returns/{rid}/approve",
+            params=params or None,
+            body=body,
+        )
+
+    def reject_return(
+        self,
+        return_id: str,
+        *,
+        decision: str,
+        reject_reason: str,
+        comment: str = "",
+        idempotency_key: str = "",
+    ) -> dict[str, Any]:
+        """拒绝买家退款/退货/收货申请。"""
+        rid = str(return_id or "").strip()
+        if not rid:
+            raise TikTokApiError("退款退货单 ID 不能为空")
+        params: dict[str, Any] = {}
+        if idempotency_key:
+            params["idempotency_key"] = idempotency_key
+        body: dict[str, Any] = {
+            "decision": decision,
+            "reject_reason": reject_reason,
+        }
+        if comment.strip():
+            body["comment"] = comment.strip()
+        return self.post(
+            f"/return_refund/202309/returns/{rid}/reject",
+            params=params or None,
+            body=body,
+        )
+
+    def search_cancellations(
+        self,
+        *,
+        order_ids: list[str] | None = None,
+        cancel_ids: list[str] | None = None,
+        cancel_status: list[str] | None = None,
+        page_size: int = 50,
+        page_token: str = "",
+    ) -> dict[str, Any]:
+        """查询 TikTok 买家取消订单申请。"""
+        params: dict[str, Any] = {"page_size": max(1, min(int(page_size), 50))}
+        if page_token:
+            params["page_token"] = page_token
+        body: dict[str, Any] = {}
+        if order_ids:
+            body["order_ids"] = list(order_ids)
+        if cancel_ids:
+            body["cancel_ids"] = list(cancel_ids)
+        if cancel_status:
+            body["cancel_status"] = list(cancel_status)
+        return self.post("/return_refund/202309/cancellations/search", params=params, body=body)
+
+    def approve_cancellation(
+        self, cancel_id: str, *, idempotency_key: str = ""
+    ) -> dict[str, Any]:
+        """同意买家取消订单申请。"""
+        cid = str(cancel_id or "").strip()
+        if not cid:
+            raise TikTokApiError("取消单 ID 不能为空")
+        params = {"idempotency_key": idempotency_key} if idempotency_key else None
+        return self.post(f"/return_refund/202309/cancellations/{cid}/approve", params=params, body={})
+
+    def reject_cancellation(
+        self,
+        cancel_id: str,
+        *,
+        reject_reason: str,
+        comment: str = "",
+        idempotency_key: str = "",
+    ) -> dict[str, Any]:
+        """拒绝买家取消订单申请。"""
+        cid = str(cancel_id or "").strip()
+        if not cid:
+            raise TikTokApiError("取消单 ID 不能为空")
+        params = {"idempotency_key": idempotency_key} if idempotency_key else None
+        body: dict[str, Any] = {"reject_reason": reject_reason}
+        if comment.strip():
+            body["comment"] = comment.strip()
+        return self.post(f"/return_refund/202309/cancellations/{cid}/reject", params=params, body=body)
+
     # ------------------------------------------------------------------ HTTP
     def _parse_response(self, response: httpx.Response, path: str) -> dict[str, Any]:
         try:

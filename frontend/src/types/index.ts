@@ -121,3 +121,16 @@ export type {
   TaskStatus,
 } from './tasks'
 export type { AuditLog } from './audit'
+export type {
+  AfterSalesItemInput,
+  AfterSalesOrderContext,
+  AfterSalesStatus,
+  AfterSalesStockPlace,
+  AfterSalesTicket,
+  AfterSalesTicketItem,
+  AfterSalesTicketUpsertPayload,
+  CatalogSkuOption,
+  TikTokRejectReason,
+  TikTokReturnOrder,
+  TikTokReturnSyncResult,
+} from './afterSales'

@@ -106,6 +106,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { tenant: true, permission: 'task.read', title: '同步任务', group: '店铺与订单' },
       },
       {
+        path: 'service/tiktok-returns',
+        name: 'tiktok-returns',
+        component: () => import('@/views/tenant/TikTokReturnsView.vue'),
+        meta: { tenant: true, permission: 'after_sales.read', title: 'TikTok 退款退货', group: '客服管理' },
+      },
+      {
+        path: 'service/after-sales',
+        name: 'after-sales',
+        component: () => import('@/views/tenant/AfterSalesView.vue'),
+        meta: { tenant: true, permission: 'after_sales.read', title: '售后处理', group: '客服管理' },
+      },
+      {
         path: 'members',
         name: 'members',
         component: () => import('@/views/tenant/MembersView.vue'),

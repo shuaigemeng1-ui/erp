@@ -6,6 +6,7 @@ import { inventoryApi } from '@/api/inventory'
 import { catalogApi } from '@/api/catalog'
 import { useTableQuery } from '@/composables/useTableQuery'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import IdCopy from '@/components/IdCopy.vue'
 import { formatDateTime, formatDecimal, stringOrUndefined, textOrDash } from '@/utils/format'
@@ -153,6 +154,12 @@ onMounted(() => {
 </script>
 
 <template>
+  <PageHeader title="库存管理" subtitle="查看多地点可用库存余额、出入库流水与库位管理。">
+    <template #actions>
+      <el-button v-if="canAdjust" type="primary" @click="openAdjust()">库存调整</el-button>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
     <el-tabs v-model="activeTab">
       <el-tab-pane label="库存余额" name="balances">
@@ -163,38 +170,33 @@ onMounted(() => {
           </el-select>
           <el-button type="primary" :icon="Search" @click="balances.search()">查询</el-button>
           <el-button :icon="Refresh" @click="balances.reload()">刷新</el-button>
-          <div style="flex: 1" />
-          <el-button v-if="canAdjust" type="primary" @click="openAdjust()">库存调整</el-button>
         </div>
 
-        <el-table v-loading="balances.loading.value" :data="balances.rows.value" border size="small" row-key="id">
-          <el-table-column label="SKU" min-width="160">
+        <el-table v-loading="balances.loading.value" :data="balances.rows.value" border row-key="id">
+          <el-table-column label="SKU / 商品" min-width="210">
             <template #default="{ row }">
-              <div>{{ textOrDash(row.sku_code) }}</div>
-              <div class="text-muted">{{ textOrDash(row.product_name) }}</div>
+              <div class="mono" style="font-weight: 500">{{ textOrDash(row.sku_code) }}</div>
+              <div class="text-muted" style="font-size: 12px">{{ textOrDash(row.product_name) }}</div>
             </template>
-          </el-table-column>
-          <el-table-column label="SKU ID" width="110">
-            <template #default="{ row }"><IdCopy :id="row.sku_id" /></template>
           </el-table-column>
           <el-table-column label="库存地点" min-width="150">
             <template #default="{ row }">{{ textOrDash(row.stock_place_name) }}</template>
           </el-table-column>
           <el-table-column label="可用数量" width="120" align="right">
             <template #default="{ row }">
-              <span :style="{ color: Number(row.available_quantity) < 0 ? '#f56c6c' : undefined }">
+              <span class="num" :style="{ color: Number(row.available_quantity) <= 0 ? 'var(--erp-danger)' : undefined, fontWeight: 600 }">
                 {{ formatDecimal(row.available_quantity) }}
               </span>
             </template>
           </el-table-column>
           <el-table-column label="占用数量" width="120" align="right">
-            <template #default="{ row }">{{ formatDecimal(row.reserved_quantity) }}</template>
+            <template #default="{ row }"><span class="num">{{ formatDecimal(row.reserved_quantity) }}</span></template>
           </el-table-column>
           <el-table-column label="版本" width="80" align="center">
-            <template #default="{ row }">{{ row.version ?? '-' }}</template>
+            <template #default="{ row }"><span class="num">{{ row.version ?? '-' }}</span></template>
           </el-table-column>
           <el-table-column label="更新时间" width="170">
-            <template #default="{ row }">{{ formatDateTime(row.updated_at) }}</template>
+            <template #default="{ row }"><span class="num">{{ formatDateTime(row.updated_at) }}</span></template>
           </el-table-column>
           <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }">

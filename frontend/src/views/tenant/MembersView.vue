@@ -7,6 +7,7 @@ import { channelsApi } from '@/api/channels'
 import { inventoryApi } from '@/api/inventory'
 import { useTableQuery } from '@/composables/useTableQuery'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import IdCopy from '@/components/IdCopy.vue'
@@ -204,6 +205,13 @@ onMounted(loadReferences)
 </script>
 
 <template>
+  <PageHeader title="成员管理" subtitle="邀请团队成员、分配功能角色并配置店铺及仓库数据权限范围。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+      <el-button v-permission="'member.invite'" type="primary" :icon="Plus" @click="openInvite">邀请成员</el-button>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
     <div class="filter-bar">
       <el-input v-model="query.q" placeholder="姓名/邮箱" clearable style="width: 220px" @keyup.enter="search()" />
@@ -213,12 +221,9 @@ onMounted(loadReferences)
         <el-option label="已停用" value="disabled" />
       </el-select>
       <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
-      <el-button :icon="Refresh" @click="reload()">刷新</el-button>
-      <div style="flex: 1" />
-      <el-button v-permission="'member.invite'" type="primary" :icon="Plus" @click="openInvite">邀请成员</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border size="small" row-key="id">
+    <el-table v-loading="loading" :data="rows" border row-key="id">
       <el-table-column label="成员 ID" width="110">
         <template #default="{ row }"><IdCopy :id="row.member_no" /></template>
       </el-table-column>

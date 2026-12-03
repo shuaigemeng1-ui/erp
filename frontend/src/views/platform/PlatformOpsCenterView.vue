@@ -1,22 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { DataLine } from '@element-plus/icons-vue'
 import { opsApi } from '@/api/ops'
-import { useMonitoringOverview } from '@/composables/useMonitoringOverview'
-import MonitoringOverviewPanel from '@/components/ops/MonitoringOverviewPanel.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 import OpsReleasesTab from '@/components/ops/OpsReleasesTab.vue'
 import OpsOperationsTab from '@/components/ops/OpsOperationsTab.vue'
 import OpsBackupsTab from '@/components/ops/OpsBackupsTab.vue'
-import PlatformWebhookMonitorPanel from './PlatformWebhookMonitorPanel.vue'
 import type { OpsInstance } from '@/types/ops'
 
 type OpsCenterTab = 'releases' | 'operations' | 'backups'
-
-const TAB_LABELS: Record<OpsCenterTab, string> = {
-  releases: '发布版本',
-  operations: '运维任务',
-  backups: '备份记录',
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -28,7 +21,6 @@ function tabFromQuery(): OpsCenterTab {
 }
 
 const activeTab = ref<OpsCenterTab>(tabFromQuery())
-const activeTabLabel = computed(() => TAB_LABELS[activeTab.value])
 
 watch(activeTab, (tab) => {
   if (route.query.tab === tab) return
@@ -60,20 +52,6 @@ async function loadInstanceOptions(): Promise<void> {
   }
 }
 
-/* ------------------------------ 监控总览 ------------------------------ */
-const {
-  monitoringLoading,
-  monitoringComponents,
-  monitoringDerived,
-  monitoringOverall,
-  businessPerformance,
-  publicProbes,
-  monitoringCheckedAt,
-  showMonitoring,
-  performanceRoutes,
-  loadMonitoring,
-} = useMonitoringOverview()
-
 const backupsTabRef = ref<InstanceType<typeof OpsBackupsTab>>()
 
 function handleBackupCreated(): void {
@@ -82,42 +60,28 @@ function handleBackupCreated(): void {
 
 onMounted(() => {
   void loadInstanceOptions()
-  void loadMonitoring()
 })
 </script>
 
 <template>
   <div class="ops-center-page">
-    <div class="ops-center-head">
-      <div>
-        <h2>运维中心</h2>
-        <p>发布版本、远程运维任务与备份记录。</p>
-      </div>
-      <el-tag type="info" effect="plain">{{ activeTabLabel }}</el-tag>
-    </div>
-
-    <MonitoringOverviewPanel
-      variant="card"
-      :loading="monitoringLoading"
-      :overall="monitoringOverall"
-      :checked-at="monitoringCheckedAt"
-      :components="monitoringComponents"
-      :derived="monitoringDerived"
-      :performance="businessPerformance"
-      :routes="performanceRoutes"
-      :public-probes="publicProbes"
-      :show-monitoring="showMonitoring"
-      @refresh="loadMonitoring()"
-    />
-
-    <PlatformWebhookMonitorPanel />
+    <PageHeader
+      title="发布与维护"
+      subtitle="登记平台发布版本、下发远程运维命令（部署 / 升级 / 重启）与管理实例备份。"
+    >
+      <template #actions>
+        <el-button plain :icon="DataLine" @click="router.push('/platform/monitoring')">
+          监控与同步
+        </el-button>
+      </template>
+    </PageHeader>
 
     <el-tabs v-model="activeTab" class="ops-center-tabs">
       <el-tab-pane label="发布版本" name="releases">
         <OpsReleasesTab />
       </el-tab-pane>
 
-      <el-tab-pane label="运维任务" name="operations" lazy>
+      <el-tab-pane label="远程运维任务" name="operations" lazy>
         <OpsOperationsTab
           :active="activeTab === 'operations'"
           :instance-options="instanceOptions"
@@ -127,7 +91,7 @@ onMounted(() => {
         />
       </el-tab-pane>
 
-      <el-tab-pane label="备份记录" name="backups" lazy>
+      <el-tab-pane label="数据备份" name="backups" lazy>
         <OpsBackupsTab
           ref="backupsTabRef"
           :active="activeTab === 'backups'"
@@ -144,33 +108,7 @@ onMounted(() => {
   min-width: 0;
 }
 
-.ops-center-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-
-.ops-center-head h2 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.4;
-}
-
-.ops-center-head p {
-  margin: 4px 0 0;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-
 .ops-center-tabs :deep(.el-tabs__header) {
-  margin-bottom: 12px;
-}
-
-@media (max-width: 900px) {
-  .ops-center-head {
-    flex-direction: column;
-  }
+  margin-bottom: 14px;
 }
 </style>

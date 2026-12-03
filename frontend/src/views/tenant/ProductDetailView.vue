@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
 import { catalogApi } from '@/api/catalog'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import SpuBasicFields from '@/components/SpuBasicFields.vue'
 import SkuEditor from '@/components/SkuEditor.vue'
 import { catalogDateTime, decimalValue, emptyOptions, salesStatuses, spuForm, spuPayload, statusLabel, summaryText, typeLabel } from '@/utils/catalog'
 import { formatDecimal } from '@/utils/format'
 import type { Product, ProductSku, ProductSkuPayload, ProductLog, ProductChange } from '@/types/catalog'
 const route = useRoute()
-const router = useRouter()
 const tenant = useTenantStore()
 const tid = () => tenant.requireTenantId()
 const productId = computed(() => String(route.params.productId ?? ''))
@@ -127,10 +128,22 @@ watch(productId, () => { product.value = undefined; activeTab.value = 'basic'; l
 </script>
 <template>
   <div v-loading="busy">
+    <PageHeader
+      :title="product ? `${product.code} · ${product.name}` : '商品详情'"
+      subtitle="管理 SPU 基本信息、多规格 SKU 成本重量与操作日志。"
+      back-to="/products"
+    >
+      <template #badge>
+        <el-tag v-if="product?.status === 'archived'" type="info" size="small">已归档</el-tag>
+      </template>
+      <template #actions>
+        <el-button v-if="canUpdate && product?.status === 'archived'" type="primary" plain @click="restoreProduct">恢复商品</el-button>
+        <el-button :icon="Refresh" :loading="busy" @click="load">刷新</el-button>
+      </template>
+    </PageHeader>
     <el-card shadow="never" class="page-card">
-      <div class="detail-heading"><div><el-button text @click="router.push('/products')">← 商品列表</el-button><strong>{{ product?.code }} {{ product?.name }}</strong><el-tag v-if="product?.status === 'archived'" type="info">已归档</el-tag></div><el-button @click="load">刷新</el-button></div>
       <template v-if="product">
-        <div class="metadata"><span>{{ typeLabel(product.sales_type) }}</span><span>状态：{{ statusLabel(product.sales_status) }}</span><span>创建：{{ catalogDateTime(product.created_at) }}</span><span>更新：{{ catalogDateTime(product.updated_at) }}</span><el-button v-if="canUpdate && product.status === 'archived'" text type="primary" @click="restoreProduct">恢复商品</el-button></div>
+        <div class="metadata"><span>{{ typeLabel(product.sales_type) }}</span><span>状态：{{ statusLabel(product.sales_status) }}</span><span>创建：{{ catalogDateTime(product.created_at) }}</span><span>更新：{{ catalogDateTime(product.updated_at) }}</span></div>
         <el-tabs v-model="activeTab">
           <el-tab-pane label="基本信息" name="basic">
             <div class="summary-row"><span v-if="canCost">指导成本：{{ summaryText(product.cost_summary?.guidance) }}</span><span v-if="canCost">平均成本：{{ summaryText(product.cost_summary?.average) }}</span><span v-if="canCost">当前成本：{{ summaryText(product.cost_summary?.current) }} {{ product.cost_currency ?? 'CNY' }}</span><span>重量：{{ summaryText(product.weight_summary, true) }}</span></div>

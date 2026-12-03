@@ -16,7 +16,6 @@ import { stringOrUndefined } from '@/utils/format'
 
 const loading = ref(false)
 const error = ref('')
-const permissionError = ref(false)
 const data = ref<OpsWebhookMetrics | null>(null)
 const windowSeconds = ref(3600)
 const tenantInput = ref('')
@@ -37,7 +36,6 @@ const notes = computed(() => data.value?.notes ?? [])
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
-  permissionError.value = false
   try {
     data.value = await opsApi.webhookMetrics({
       window_seconds: windowSeconds.value,
@@ -47,7 +45,6 @@ async function load(): Promise<void> {
   } catch (cause) {
     data.value = null
     if (isApiError(cause) && (cause.status === 403 || cause.status === 401)) {
-      permissionError.value = true
       error.value = '需要平台管理员权限才能查看 Webhook 指标'
     } else {
       error.value = describeApiError(cause)
@@ -61,43 +58,37 @@ onMounted(load)
 </script>
 
 <template>
-  <el-card shadow="never" class="page-card webhook-card">
-    <div class="table-toolbar">
-      <div class="section-title">
-        TikTok Webhook
-        <span class="text-muted">事件接收 → 订单待刷新 → 订单已写入</span>
-      </div>
-      <div class="toolbar-actions">
-        <el-select v-model="windowSeconds" style="width: 130px" @change="load()">
-          <el-option
-            v-for="option in windowOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
-          />
-        </el-select>
-        <el-input
-          v-model="tenantInput"
-          placeholder="租户 ID"
-          clearable
-          style="width: 110px"
-          @keyup.enter="load()"
+  <el-card shadow="never" class="page-card">
+    <div class="filter-bar">
+      <el-select v-model="windowSeconds" style="width: 130px" @change="load()">
+        <el-option
+          v-for="option in windowOptions"
+          :key="option.value"
+          :label="option.label"
+          :value="option.value"
         />
-        <el-input
-          v-model="storeInput"
-          placeholder="店铺 ID"
-          clearable
-          style="width: 110px"
-          @keyup.enter="load()"
-        />
-        <el-button type="primary" :icon="Search" @click="load()">查询</el-button>
-        <el-button :icon="Refresh" :loading="loading" @click="load()">刷新</el-button>
-      </div>
+      </el-select>
+      <el-input
+        v-model="tenantInput"
+        placeholder="租户 ID"
+        clearable
+        style="width: 120px"
+        @keyup.enter="load()"
+      />
+      <el-input
+        v-model="storeInput"
+        placeholder="店铺 ID"
+        clearable
+        style="width: 120px"
+        @keyup.enter="load()"
+      />
+      <el-button type="primary" plain :icon="Search" @click="load()">查询</el-button>
+      <div class="filter-spacer" />
+      <el-button :icon="Refresh" :loading="loading" @click="load()">刷新</el-button>
     </div>
 
     <el-alert
       v-if="error"
-      class="webhook-error"
       type="error"
       :title="error"
       :closable="false"
@@ -121,22 +112,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.webhook-card {
-  margin-bottom: 12px;
-}
-
-.webhook-card .section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.webhook-error {
-  margin-bottom: 8px;
-}
-
 .webhook-body {
-  min-height: 80px;
+  min-height: 100px;
 }
 </style>

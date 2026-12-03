@@ -7,6 +7,7 @@ import { catalogApi } from '@/api/catalog'
 import { useTableQuery } from '@/composables/useTableQuery'
 import { useTenantTask } from '@/composables/useTenantTask'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { formatDateTime, formatDecimal, stringOrUndefined, textOrDash } from '@/utils/format'
@@ -212,29 +213,33 @@ onMounted(loadStores)
 </script>
 
 <template>
+  <PageHeader title="在线商品" subtitle="管理各平台铺货 Listing 与本地 SPU/SKU 映射关系。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+      <el-button v-if="canMap" type="primary" @click="openSync">同步平台商品</el-button>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
     <div class="filter-bar">
-      <el-select v-model="query.store_id" placeholder="店铺" clearable style="width: 200px" @change="search()">
+      <el-radio-group v-model="query.mapping_status" size="default" @change="search()">
+        <el-radio-button value="">全部</el-radio-button>
+        <el-radio-button value="mapped">已映射</el-radio-button>
+        <el-radio-button value="pending">待处理</el-radio-button>
+        <el-radio-button value="ambiguous">待确认</el-radio-button>
+        <el-radio-button value="missing">未映射</el-radio-button>
+      </el-radio-group>
+      <el-select v-model="query.store_id" placeholder="全部店铺" clearable style="width: 190px" @change="search()">
         <el-option v-for="store in stores" :key="store.id" :label="store.name" :value="store.id" />
       </el-select>
-      <el-select v-model="query.mapping_status" placeholder="映射状态" clearable style="width: 160px" @change="search()">
-        <el-option label="已映射" value="mapped" />
-        <el-option label="待处理" value="pending" />
-        <el-option label="待人工确认" value="ambiguous" />
-        <el-option label="未映射" value="missing" />
-      </el-select>
-      <el-input v-model="query.q" placeholder="平台商品标题" clearable style="width: 200px" @keyup.enter="search()" />
+      <el-input v-model="query.q" placeholder="搜索平台商品标题" clearable style="width: 210px" @keyup.enter="search()" />
       <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
-      <el-button :icon="Refresh" @click="reload()">刷新</el-button>
-      <div style="flex: 1" />
-      <el-button v-if="canMap" type="primary" @click="openSync">同步平台商品</el-button>
     </div>
 
     <el-table
       v-loading="loading"
       :data="spuRows"
       border
-      size="small"
       row-key="id"
       :tree-props="{ children: 'children' }"
     >

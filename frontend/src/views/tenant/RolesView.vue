@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { tenantApi } from '@/api/tenant'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import IdCopy from '@/components/IdCopy.vue'
 import { textOrDash } from '@/utils/format'
 import type { PermissionGroup, Role } from '@/types'
@@ -140,15 +141,15 @@ onMounted(load)
 </script>
 
 <template>
-  <el-card shadow="never" class="page-card">
-    <div class="table-toolbar">
-      <div class="toolbar-actions">
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
-      </div>
+  <PageHeader title="角色权限" subtitle="管理系统预设与自定义角色权限集合。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       <el-button type="primary" :icon="Plus" @click="openCreate">新建角色</el-button>
-    </div>
+    </template>
+  </PageHeader>
 
-    <el-table v-loading="loading" :data="roles" border size="small" row-key="id">
+  <el-card shadow="never" class="page-card">
+    <el-table v-loading="loading" :data="roles" border row-key="id">
       <el-table-column label="ID" width="110">
         <template #default="{ row }"><IdCopy :id="row.id" /></template>
       </el-table-column>

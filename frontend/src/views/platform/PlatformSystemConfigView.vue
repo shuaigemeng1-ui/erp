@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PlatformSystemSettingsView from './PlatformSystemSettingsView.vue'
 import PlatformChannelAppsView from './PlatformChannelAppsView.vue'
 import PlatformEmailView from './PlatformEmailView.vue'
@@ -19,12 +20,6 @@ function tabFromQuery(): ConfigTab {
 }
 
 const activeTab = ref<ConfigTab>(tabFromQuery())
-const activeLabel = computed(() => {
-  if (activeTab.value === 'channels') return '渠道应用'
-  if (activeTab.value === 'email') return '邮件服务'
-  if (activeTab.value === 'plans') return '套餐管理'
-  return '对象存储'
-})
 
 watch(activeTab, (tab) => {
   if (route.query.tab === tab) return
@@ -42,13 +37,10 @@ watch(
 
 <template>
   <div class="system-config-page">
-    <div class="system-config-head">
-      <div>
-        <h2>系统配置</h2>
-        <p>对象存储与渠道应用统一在这里配置，保存后立即生效。</p>
-      </div>
-      <el-tag type="info" effect="plain">{{ activeLabel }}</el-tag>
-    </div>
+    <PageHeader
+      title="系统配置"
+      subtitle="统一管理对象存储、电商渠道应用密钥、通知邮件服务与租户套餐额度，保存后即时生效。"
+    />
 
     <el-tabs v-model="activeTab" class="system-config-tabs">
       <el-tab-pane label="对象存储" name="storage" lazy>
@@ -60,7 +52,7 @@ watch(
       <el-tab-pane label="邮件服务" name="email" lazy>
         <PlatformEmailView />
       </el-tab-pane>
-      <el-tab-pane label="套餐管理" name="plans" lazy>
+      <el-tab-pane label="套餐额度" name="plans" lazy>
         <PlatformPlansView />
       </el-tab-pane>
     </el-tabs>
@@ -72,27 +64,7 @@ watch(
   min-width: 0;
 }
 
-.system-config-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-
-.system-config-head h2 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.4;
-}
-
-.system-config-head p {
-  margin: 4px 0 0;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-
 .system-config-tabs :deep(.el-tabs__header) {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 </style>

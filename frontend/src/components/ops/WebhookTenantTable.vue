@@ -141,20 +141,21 @@ const drillRows = computed<DrillRow[]>(() => {
 </script>
 
 <template>
-  <div class="section-head webhook-table-head">
-    租户 / 店铺下钻
-    <span class="text-muted">（事件已接收不等于订单已写入）</span>
+  <div class="webhook-table-head">
+    <span class="section-heading">租户 / 店铺明细</span>
+    <span class="text-sub">（事件已接收不代表订单已完成落库，需经过异步拉单刷新）</span>
   </div>
-  <el-table :data="drillRows" border size="small" row-key="key">
-    <el-table-column label="租户 / 实例" min-width="190">
+  <el-table :data="drillRows" size="small" row-key="key">
+    <el-table-column label="租户 / 实例" min-width="195">
       <template #default="{ row }">
-        <div>{{ row.tenant_name || `租户 ${row.tenant_id}` }}</div>
+        <div class="cell-title">{{ row.tenant_name || `租户 ${row.tenant_id}` }}</div>
         <div class="webhook-instance-meta">
-          <span class="text-muted">{{ row.instance_name || '-' }}</span>
+          <span class="text-sub">{{ row.instance_name || '-' }}</span>
           <el-tag
             v-if="row.deployment_mode === 'independent'"
             size="small"
             type="info"
+            effect="plain"
             disable-transitions
           >
             独立部署
@@ -162,40 +163,37 @@ const drillRows = computed<DrillRow[]>(() => {
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="店铺" min-width="140">
+    <el-table-column label="店铺" min-width="160">
       <template #default="{ row }">
-        <div>{{ row.store_name || '-' }}</div>
-        <div v-if="row.external_store_id" class="text-muted mono">
+        <div class="cell-title">{{ row.store_name || '-' }}</div>
+        <div v-if="row.external_store_id" class="text-sub mono">
           {{ row.external_store_id }}
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="事件接收" width="95">
-      <template #default="{ row }">{{ formatCount(row.events_received) }}</template>
+    <el-table-column label="事件接收" width="90">
+      <template #default="{ row }"><span class="num">{{ formatCount(row.events_received) }}</span></template>
     </el-table-column>
-    <el-table-column label="待刷新" width="85">
-      <template #default="{ row }">{{ formatCount(row.orders_pending) }}</template>
+    <el-table-column label="待刷新" width="80">
+      <template #default="{ row }"><span class="num">{{ formatCount(row.orders_pending) }}</span></template>
     </el-table-column>
-    <el-table-column label="最老待刷新" width="125">
+    <el-table-column label="最老等待" width="115">
       <template #default="{ row }">
-        <span :class="{ 'webhook-danger-text': isPendingStale(row.oldest_pending_age_seconds) }">
+        <span class="num" :class="{ 'webhook-danger-text': isPendingStale(row.oldest_pending_age_seconds) }">
           {{ formatAge(row.oldest_pending_age_seconds) }}
         </span>
       </template>
     </el-table-column>
-    <el-table-column label="已写入" width="85">
-      <template #default="{ row }">{{ formatCount(row.orders_written) }}</template>
+    <el-table-column label="已写入" width="80">
+      <template #default="{ row }"><span class="num">{{ formatCount(row.orders_written) }}</span></template>
     </el-table-column>
-    <el-table-column label="刷新成功率" width="105">
-      <template #default="{ row }">{{ formatPercent(row.refresh_success_rate) }}</template>
+    <el-table-column label="成功率" width="85">
+      <template #default="{ row }"><span class="num">{{ formatPercent(row.refresh_success_rate) }}</span></template>
     </el-table-column>
     <el-table-column label="端到端 P95" width="105">
-      <template #default="{ row }">{{ formatMs(row.end_to_end_p95_ms) }}</template>
+      <template #default="{ row }"><span class="num">{{ formatMs(row.end_to_end_p95_ms) }}</span></template>
     </el-table-column>
-    <el-table-column label="补拉水位" width="170">
-      <template #default="{ row }">{{ formatDateTime(row.backfill_watermark) }}</template>
-    </el-table-column>
-    <el-table-column label="状态" min-width="170">
+    <el-table-column label="状态" min-width="175">
       <template #default="{ row }">
         <el-tag v-if="row.error" type="danger" size="small" disable-transitions>
           {{ row.error }}
@@ -209,49 +207,44 @@ const drillRows = computed<DrillRow[]>(() => {
           {{ row.status_notice }}
         </el-tag>
         <span v-else-if="row.orders_dead" class="text-danger">
-          dead {{ formatCount(row.orders_dead) }}
+          失败 {{ formatCount(row.orders_dead) }}
         </span>
         <span v-else class="text-muted">正常</span>
         <div
           v-if="row.data_source === 'agent_report' && row.reported_at && !row.error"
-          class="text-muted webhook-reported-at"
+          class="text-sub webhook-reported-at"
         >
           Agent {{ formatDateTime(row.reported_at) }}
         </div>
       </template>
     </el-table-column>
     <template #empty>
-      <el-empty description="当前筛选窗口内暂无 Webhook 数据" :image-size="60" />
+      <el-empty description="当前筛选窗口内暂无 Webhook 同步数据" :image-size="60" />
     </template>
   </el-table>
 
-  <div v-if="notes.length" class="webhook-notes text-muted">
-    <div v-for="note in notes" :key="note">· {{ note }}</div>
-  </div>
+  <el-collapse v-if="notes.length" class="webhook-notes-collapse">
+    <el-collapse-item title="查看指标统计口径说明" name="notes">
+      <div class="webhook-notes text-muted">
+        <div v-for="note in notes" :key="note">· {{ note }}</div>
+      </div>
+    </el-collapse-item>
+  </el-collapse>
 </template>
 
 <style scoped>
 .webhook-table-head {
-  margin-top: 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  margin-bottom: 10px;
 }
 
-.webhook-table-head .text-muted {
-  font-weight: 400;
-  font-size: 12px;
-}
-
-.webhook-danger-text {
-  color: var(--el-color-danger);
-}
-
+.webhook-danger-text,
 .text-danger {
-  color: var(--el-color-danger);
-}
-
-.webhook-notes {
-  margin-top: 8px;
-  font-size: 11px;
-  line-height: 1.6;
+  color: #dc2626;
 }
 
 .webhook-instance-meta {
@@ -263,5 +256,15 @@ const drillRows = computed<DrillRow[]>(() => {
 
 .webhook-reported-at {
   font-size: 11px;
+}
+
+.webhook-notes-collapse {
+  margin-top: 14px;
+  border: none;
+}
+
+.webhook-notes {
+  font-size: 12px;
+  line-height: 1.7;
 }
 </style>

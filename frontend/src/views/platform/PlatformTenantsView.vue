@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type InputInstance } from 'element-plus'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { platformApi } from '@/api/platform'
 import { useTableQuery } from '@/composables/useTableQuery'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import IdCopy from '@/components/IdCopy.vue'
@@ -97,10 +98,12 @@ async function submitCreate(): Promise<void> {
 /* ------------------------------ 详情 ------------------------------ */
 const detailVisible = ref(false)
 const detailLoading = ref(false)
+const detailTab = ref<'basic' | 'provisioning'>('basic')
 const detail = ref<PlatformTenantDetail | null>(null)
 
 async function openDetail(row: PlatformTenant): Promise<void> {
   detailVisible.value = true
+  detailTab.value = 'basic'
   detailLoading.value = true
   detail.value = null
   try {
@@ -118,7 +121,6 @@ function jobStatusType(job: ProvisioningJob): 'success' | 'warning' | 'danger' |
 }
 
 /* ------------------------------ 负责人邀请 ------------------------------ */
-/** 服务器无邮件通道：平台管理员生成一次性邀请链接，复制后线下发给负责人。 */
 const invitationStatusMeta: Record<string, StatusMeta> = {
   pending: { label: '待接受', type: 'warning' },
   invited: { label: '待接受', type: 'warning' },
@@ -141,12 +143,10 @@ const ownerInvitationExpired = computed((): boolean => {
   return Number.isFinite(expiresAt) && expiresAt <= Date.now()
 })
 
-/** 无邀请或已过期/已撤销时允许生成 */
 const canIssueInvitation = computed(
   () => !ownerInvitation.value || ownerInvitationExpired.value || ownerInvitation.value.status === 'revoked',
 )
 
-/** 邀请仍有效时允许重新生成（旧的链接会立即失效，需要二次确认） */
 const canRegenerateInvitation = computed(
   () => Boolean(ownerInvitation.value) && !canIssueInvitation.value && ownerInvitation.value?.status !== 'accepted',
 )
@@ -175,11 +175,10 @@ async function issueOwnerInvitation(): Promise<void> {
     invitationExpiresAt.value = result.expires_at
     invitationLink.value = buildInvitationUrl(result.invitation_url)
     invitationDialogVisible.value = true
-    // 刷新详情，回显最新的邀请状态（刷新失败不影响已生成的链接）
     try {
       detail.value = await platformApi.tenant(current.id)
     } catch {
-      // 忽略：保持当前详情
+      // 保持当前详情
     }
   } finally {
     invitationCreating.value = false
@@ -207,8 +206,6 @@ function selectInvitationLink(): void {
 async function copyInvitationLink(): Promise<void> {
   const link = invitationLink.value
   if (!link) return
-
-  // 1) 安全上下文（https）优先使用 Clipboard API
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(link)
@@ -216,10 +213,8 @@ async function copyInvitationLink(): Promise<void> {
       return
     }
   } catch {
-    // 继续走降级方案
+    // fallback
   }
-
-  // 2) 非安全上下文（http 部署）降级：选中输入框内容后尝试 execCommand
   await nextTick()
   selectInvitationLink()
   let copied = false
@@ -232,8 +227,6 @@ async function copyInvitationLink(): Promise<void> {
     ElMessage.success('邀请链接已复制')
     return
   }
-
-  // 3) 最后降级：提示手动复制（链接已全选）
   ElMessage.warning('自动复制失败，链接已选中，请按 Ctrl+C 手动复制')
 }
 
@@ -305,231 +298,289 @@ onMounted(async () => {
 </script>
 
 <template>
-  <el-card shadow="never" class="page-card">
-    <div class="filter-bar">
-      <el-input v-model="query.q" placeholder="租户名称/编码" clearable style="width: 220px" @keyup.enter="search()" />
-      <el-select v-model="query.status" placeholder="状态" clearable style="width: 160px" @change="search()">
-        <el-option label="开通中" value="provisioning" />
-        <el-option label="已启用" value="active" />
-        <el-option label="已暂停" value="suspended" />
-        <el-option label="开通失败" value="provision_failed" />
-      </el-select>
-      <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
-      <el-button :icon="Refresh" @click="reload()">刷新</el-button>
-      <div style="flex: 1" />
-      <el-button type="primary" @click="openCreate">创建租户</el-button>
-    </div>
+  <div>
+    <PageHeader title="租户管理" subtitle="开通商家空间、管理套餐与负责人激活邀请。">
+      <template #actions>
+        <el-button :icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+        <el-button type="primary" :icon="Plus" @click="openCreate">创建租户</el-button>
+      </template>
+    </PageHeader>
 
-    <el-table v-loading="loading" :data="rows" border size="small" row-key="id">
-      <el-table-column label="ID" width="110">
-        <template #default="{ row }"><IdCopy :id="row.id" /></template>
-      </el-table-column>
-      <el-table-column prop="code" label="编码" width="140" />
-      <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
-      <el-table-column label="状态" width="110">
-        <template #default="{ row }"><StatusTag :status="row.status" /></template>
-      </el-table-column>
-      <el-table-column prop="timezone" label="时区" width="140" />
-      <el-table-column label="套餐" width="120">
-        <template #default="{ row }">{{ textOrDash(row.plan_name) }}</template>
-      </el-table-column>
-      <el-table-column label="负责人" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">{{ textOrDash(row.owner_email) }}</template>
-      </el-table-column>
-      <el-table-column label="创建时间" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="250" fixed="right">
-        <template #default="{ row }">
-          <el-button text type="primary" size="small" @click="openDetail(row as PlatformTenant)">详情</el-button>
-          <el-button
-            v-if="row.status === 'provision_failed'"
-            text
-            type="warning"
-            size="small"
-            :loading="actionLoadingId === row.id"
-            @click="retryProvision(row as PlatformTenant)"
-          >
-            重试开通
-          </el-button>
-          <el-button
-            v-if="row.status === 'active'"
-            text
-            type="danger"
-            size="small"
-            :loading="actionLoadingId === row.id"
-            @click="suspendTenant(row as PlatformTenant)"
-          >
-            暂停
-          </el-button>
-          <el-button
-            v-if="row.status === 'suspended'"
-            text
-            type="success"
-            size="small"
-            :loading="actionLoadingId === row.id"
-            @click="activateTenant(row as PlatformTenant)"
-          >
-            启用
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <PaginationBar
-      :total="total"
-      :page="page"
-      :page-size="pageSize"
-      @page-change="handlePageChange"
-      @size-change="handleSizeChange"
-    />
-  </el-card>
-
-  <!-- 创建租户 -->
-  <el-dialog v-model="createVisible" title="创建租户" width="520px" destroy-on-close>
-    <el-form ref="createFormRef" :model="createForm" :rules="createRules" label-width="110px">
-      <el-form-item label="租户编码" prop="code">
-        <el-input v-model="createForm.code" placeholder="如 demo_shop" />
-      </el-form-item>
-      <el-form-item label="租户名称" prop="name">
-        <el-input v-model="createForm.name" placeholder="经营主体名称" />
-      </el-form-item>
-      <el-form-item label="时区" prop="timezone">
-        <el-select v-model="createForm.timezone" filterable allow-create style="width: 100%">
-          <el-option v-for="zone in timezoneOptions" :key="zone" :label="zone" :value="zone" />
+    <el-card shadow="never" class="page-card">
+      <div class="filter-bar">
+        <el-input
+          v-model="query.q"
+          placeholder="搜索租户名称或编码"
+          clearable
+          style="width: 240px"
+          @keyup.enter="search()"
+        />
+        <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 150px" @change="search()">
+          <el-option label="开通中" value="provisioning" />
+          <el-option label="已启用" value="active" />
+          <el-option label="已暂停" value="suspended" />
+          <el-option label="开通失败" value="provision_failed" />
         </el-select>
-      </el-form-item>
-      <el-form-item label="套餐" prop="plan_id">
-        <el-select v-model="createForm.plan_id" clearable placeholder="可选" style="width: 100%">
-          <el-option v-for="plan in plans" :key="plan.id" :label="`${plan.name}（${plan.code}）`" :value="plan.id" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="负责人邮箱" prop="owner_email">
-        <el-input v-model="createForm.owner_email" placeholder="租户负责人登录邮箱" />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="createVisible = false">取消</el-button>
-      <el-button type="primary" :loading="createSubmitting" @click="submitCreate">提交开通</el-button>
-    </template>
-  </el-dialog>
+        <el-button type="primary" plain :icon="Search" @click="search()">查询</el-button>
+        <div class="filter-spacer" />
+        <span class="text-sub num">共 {{ total }} 家租户</span>
+      </div>
 
-  <!-- 租户详情 -->
-  <el-drawer v-model="detailVisible" title="租户详情" size="720px" destroy-on-close>
-    <el-skeleton v-if="detailLoading" :rows="6" animated />
-    <template v-else-if="detail">
-      <el-descriptions :column="2" border size="small" class="detail-descriptions">
-        <el-descriptions-item label="ID"><IdCopy :id="detail.id" /></el-descriptions-item>
-        <el-descriptions-item label="编码">{{ detail.code }}</el-descriptions-item>
-        <el-descriptions-item label="名称">{{ detail.name }}</el-descriptions-item>
-        <el-descriptions-item label="状态"><StatusTag :status="detail.status" /></el-descriptions-item>
-        <el-descriptions-item label="时区">{{ detail.timezone }}</el-descriptions-item>
-        <el-descriptions-item label="套餐">{{ textOrDash(detail.plan_name) }}</el-descriptions-item>
-        <el-descriptions-item label="负责人邮箱">{{ textOrDash(detail.owner_email) }}</el-descriptions-item>
-        <el-descriptions-item label="暂停时间">{{ formatDateTime(detail.suspended_at) }}</el-descriptions-item>
-        <el-descriptions-item label="数据库">
-          {{ detail.database?.database_name || '-' }}
-          <el-tag v-if="detail.database?.status" size="small" style="margin-left: 4px">
-            {{ detail.database.status }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="Schema 版本">{{ textOrDash(detail.database?.schema_version) }}</el-descriptions-item>
-        <el-descriptions-item label="创建时间">{{ formatDateTime(detail.created_at) }}</el-descriptions-item>
-        <el-descriptions-item label="更新时间">{{ formatDateTime(detail.updated_at) }}</el-descriptions-item>
-      </el-descriptions>
-
-      <div style="margin: 12px 0 4px">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px">
-          <span style="font-weight: 600">负责人邀请</span>
-          <div>
+      <el-table
+        v-loading="loading"
+        :data="rows"
+        size="small"
+        row-key="id"
+        class="clickable-table"
+        @row-click="(row: PlatformTenant) => openDetail(row)"
+      >
+        <el-table-column label="租户名称 / 编码" min-width="200">
+          <template #default="{ row }">
+            <div class="cell-title">{{ row.name }}</div>
+            <div class="text-sub mono">{{ row.code }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="110">
+          <template #default="{ row }"><StatusTag :status="row.status" /></template>
+        </el-table-column>
+        <el-table-column label="套餐" width="130">
+          <template #default="{ row }">{{ textOrDash(row.plan_name) }}</template>
+        </el-table-column>
+        <el-table-column label="负责人邮箱" min-width="190" show-overflow-tooltip>
+          <template #default="{ row }">{{ textOrDash(row.owner_email) }}</template>
+        </el-table-column>
+        <el-table-column label="创建时间" width="165">
+          <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="190" fixed="right">
+          <template #default="{ row }">
+            <el-button text type="primary" size="small" @click.stop="openDetail(row as PlatformTenant)">详情</el-button>
             <el-button
-              v-if="canRegenerateInvitation"
+              v-if="row.status === 'provision_failed'"
               text
               type="warning"
               size="small"
-              :loading="invitationCreating"
-              @click="regenerateOwnerInvitation"
+              :loading="actionLoadingId === row.id"
+              @click.stop="retryProvision(row as PlatformTenant)"
             >
-              重新生成
+              重试开通
             </el-button>
             <el-button
-              v-if="canIssueInvitation"
-              type="primary"
+              v-if="row.status === 'active'"
+              text
+              type="danger"
               size="small"
-              :loading="invitationCreating"
-              @click="issueOwnerInvitation"
+              :loading="actionLoadingId === row.id"
+              @click.stop="suspendTenant(row as PlatformTenant)"
             >
-              {{ ownerInvitation ? '重新生成邀请链接' : '生成邀请链接' }}
+              暂停
             </el-button>
-          </div>
-        </div>
-        <el-descriptions v-if="ownerInvitation" :column="2" border size="small" class="detail-descriptions">
-          <el-descriptions-item label="邀请邮箱">{{ textOrDash(ownerInvitation.email) }}</el-descriptions-item>
-          <el-descriptions-item label="邀请状态">
-            <StatusTag :status="ownerInvitation.status" :map="invitationStatusMeta" />
-          </el-descriptions-item>
-          <el-descriptions-item label="邀请时间">{{ formatDateTime(ownerInvitation.invited_at) }}</el-descriptions-item>
-          <el-descriptions-item label="过期时间">{{ formatDateTime(ownerInvitation.expires_at) }}</el-descriptions-item>
-        </el-descriptions>
-        <el-alert
-          v-else
-          title="尚未生成负责人邀请链接，负责人无法激活账号。"
-          type="warning"
-          :closable="false"
-          show-icon
-        />
-      </div>
-
-      <div style="font-weight: 600; margin: 12px 0 8px">开通步骤</div>
-      <el-table :data="detail.provisioning_jobs ?? []" border size="small" empty-text="暂无开通任务">
-        <el-table-column label="步骤" prop="step" min-width="140" />
-        <el-table-column label="状态" width="110">
-          <template #default="{ row }">
-            <el-tag :type="jobStatusType(row as ProvisioningJob)" size="small">{{ row.status }}</el-tag>
+            <el-button
+              v-if="row.status === 'suspended'"
+              text
+              type="success"
+              size="small"
+              :loading="actionLoadingId === row.id"
+              @click.stop="activateTenant(row as PlatformTenant)"
+            >
+              启用
+            </el-button>
           </template>
         </el-table-column>
-        <el-table-column label="尝试次数" prop="attempts" width="90" />
-        <el-table-column label="开始时间" width="160">
-          <template #default="{ row }">{{ formatDateTime(row.started_at) }}</template>
-        </el-table-column>
-        <el-table-column label="结束时间" width="160">
-          <template #default="{ row }">{{ formatDateTime(row.finished_at) }}</template>
-        </el-table-column>
-        <el-table-column label="错误" min-width="180" show-overflow-tooltip>
-          <template #default="{ row }">{{ textOrDash(row.error_message) }}</template>
-        </el-table-column>
+        <template #empty>
+          <el-empty description="暂无符合条件的租户" :image-size="68" />
+        </template>
       </el-table>
 
-      <div v-if="detail.database" style="margin-top: 16px">
-        <div style="font-weight: 600; margin-bottom: 8px">数据库路由</div>
-        <JsonBlock :value="detail.database" />
-      </div>
-    </template>
-  </el-drawer>
+      <PaginationBar
+        :total="total"
+        :page="page"
+        :page-size="pageSize"
+        @page-change="handlePageChange"
+        @size-change="handleSizeChange"
+      />
+    </el-card>
 
-  <!-- 负责人邀请链接 -->
-  <el-dialog v-model="invitationDialogVisible" title="负责人邀请链接" width="640px" destroy-on-close>
-    <el-form label-width="88px">
-      <el-form-item label="邀请邮箱">{{ textOrDash(invitationEmail) }}</el-form-item>
-      <el-form-item label="过期时间">{{ formatDateTime(invitationExpiresAt) }}</el-form-item>
-      <el-form-item label="邀请链接">
-        <el-input
-          ref="invitationInputRef"
-          :model-value="invitationLink"
-          readonly
-          @focus="selectInvitationLink"
-        />
-      </el-form-item>
-    </el-form>
-    <el-alert
-      title="服务器无邮件通道：请复制链接后通过其他渠道发给负责人，链接一次性有效。"
-      type="warning"
-      :closable="false"
-      show-icon
-    />
-    <template #footer>
-      <el-button @click="invitationDialogVisible = false">关闭</el-button>
-      <el-button type="primary" @click="copyInvitationLink">复制链接</el-button>
-    </template>
-  </el-dialog>
+    <!-- 创建租户 -->
+    <el-dialog v-model="createVisible" title="创建租户" width="520px" destroy-on-close>
+      <el-form ref="createFormRef" :model="createForm" :rules="createRules" label-width="110px">
+        <el-form-item label="租户编码" prop="code">
+          <el-input v-model="createForm.code" placeholder="如 demo_shop（创建后不可更改）" />
+        </el-form-item>
+        <el-form-item label="租户名称" prop="name">
+          <el-input v-model="createForm.name" placeholder="经营主体名称" />
+        </el-form-item>
+        <el-form-item label="时区" prop="timezone">
+          <el-select v-model="createForm.timezone" filterable allow-create style="width: 100%">
+            <el-option v-for="zone in timezoneOptions" :key="zone" :label="zone" :value="zone" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="套餐" prop="plan_id">
+          <el-select v-model="createForm.plan_id" clearable placeholder="可选" style="width: 100%">
+            <el-option v-for="plan in plans" :key="plan.id" :label="`${plan.name}（${plan.code}）`" :value="plan.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="负责人邮箱" prop="owner_email">
+          <el-input v-model="createForm.owner_email" placeholder="租户负责人登录邮箱" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="createSubmitting" @click="submitCreate">提交开通</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 租户详情 -->
+    <el-drawer v-model="detailVisible" :title="detail ? `租户：${detail.name}` : '租户详情'" size="700px" destroy-on-close>
+      <el-skeleton v-if="detailLoading" :rows="6" animated />
+      <template v-else-if="detail">
+        <el-tabs v-model="detailTab">
+          <el-tab-pane label="基本资料与邀请" name="basic">
+            <el-descriptions :column="2" border size="small" class="detail-descriptions">
+              <el-descriptions-item label="租户 ID"><IdCopy :id="detail.id" /></el-descriptions-item>
+              <el-descriptions-item label="状态"><StatusTag :status="detail.status" /></el-descriptions-item>
+              <el-descriptions-item label="编码"><span class="mono">{{ detail.code }}</span></el-descriptions-item>
+              <el-descriptions-item label="名称">{{ detail.name }}</el-descriptions-item>
+              <el-descriptions-item label="套餐">{{ textOrDash(detail.plan_name) }}</el-descriptions-item>
+              <el-descriptions-item label="时区">{{ detail.timezone }}</el-descriptions-item>
+              <el-descriptions-item label="负责人邮箱">{{ textOrDash(detail.owner_email) }}</el-descriptions-item>
+              <el-descriptions-item label="数据库">
+                <span class="mono">{{ detail.database?.database_name || '-' }}</span>
+                <el-tag v-if="detail.database?.status" size="small" style="margin-left: 6px">
+                  {{ detail.database.status }}
+                </el-tag>
+              </el-descriptions-item>
+              <el-descriptions-item label="创建时间">{{ formatDateTime(detail.created_at) }}</el-descriptions-item>
+              <el-descriptions-item label="暂停时间">{{ formatDateTime(detail.suspended_at) }}</el-descriptions-item>
+            </el-descriptions>
+
+            <div class="invite-card">
+              <div class="invite-card-head">
+                <div>
+                  <div class="cell-title">负责人账号激活</div>
+                  <div class="text-sub">生成一次性激活链接，发送给负责人完成密码设置即可登录</div>
+                </div>
+                <div>
+                  <el-button
+                    v-if="canRegenerateInvitation"
+                    text
+                    type="warning"
+                    size="small"
+                    :loading="invitationCreating"
+                    @click="regenerateOwnerInvitation"
+                  >
+                    重新生成
+                  </el-button>
+                  <el-button
+                    v-if="canIssueInvitation"
+                    type="primary"
+                    size="small"
+                    :loading="invitationCreating"
+                    @click="issueOwnerInvitation"
+                  >
+                    {{ ownerInvitation ? '重新生成链接' : '生成邀请链接' }}
+                  </el-button>
+                </div>
+              </div>
+
+              <el-descriptions v-if="ownerInvitation" :column="2" border size="small">
+                <el-descriptions-item label="邀请邮箱">{{ textOrDash(ownerInvitation.email) }}</el-descriptions-item>
+                <el-descriptions-item label="邀请状态">
+                  <StatusTag :status="ownerInvitation.status" :map="invitationStatusMeta" />
+                </el-descriptions-item>
+                <el-descriptions-item label="邀请时间">{{ formatDateTime(ownerInvitation.invited_at) }}</el-descriptions-item>
+                <el-descriptions-item label="过期时间">{{ formatDateTime(ownerInvitation.expires_at) }}</el-descriptions-item>
+              </el-descriptions>
+              <el-alert
+                v-else
+                title="尚未生成负责人邀请链接，负责人暂无法激活账号。"
+                type="warning"
+                :closable="false"
+                show-icon
+              />
+            </div>
+          </el-tab-pane>
+
+          <el-tab-pane label="开通进度与数据库" name="provisioning">
+            <div class="section-heading" style="margin-bottom: 10px">开通步骤</div>
+            <el-table :data="detail.provisioning_jobs ?? []" size="small" empty-text="暂无开通任务">
+              <el-table-column label="步骤" prop="step" min-width="140" />
+              <el-table-column label="状态" width="100">
+                <template #default="{ row }">
+                  <el-tag :type="jobStatusType(row as ProvisioningJob)" size="small">{{ row.status }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="重试" prop="attempts" width="70" />
+              <el-table-column label="开始 / 结束" width="170">
+                <template #default="{ row }">
+                  <div>{{ formatDateTime(row.started_at) }}</div>
+                  <div class="text-sub">{{ formatDateTime(row.finished_at) }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="错误" min-width="160" show-overflow-tooltip>
+                <template #default="{ row }">{{ textOrDash(row.error_message) }}</template>
+              </el-table-column>
+            </el-table>
+
+            <el-collapse v-if="detail.database" style="margin-top: 16px">
+              <el-collapse-item title="查看数据库路由明细（Schema 与只读节点信息）" name="route">
+                <div class="text-sub" style="margin-bottom: 8px">
+                  Schema 版本：<span class="mono">{{ textOrDash(detail.database.schema_version) }}</span>
+                </div>
+                <JsonBlock :value="detail.database" />
+              </el-collapse-item>
+            </el-collapse>
+          </el-tab-pane>
+        </el-tabs>
+      </template>
+    </el-drawer>
+
+    <!-- 负责人邀请链接 -->
+    <el-dialog v-model="invitationDialogVisible" title="负责人邀请链接" width="600px" destroy-on-close>
+      <el-form label-width="88px">
+        <el-form-item label="邀请邮箱">{{ textOrDash(invitationEmail) }}</el-form-item>
+        <el-form-item label="过期时间">{{ formatDateTime(invitationExpiresAt) }}</el-form-item>
+        <el-form-item label="邀请链接">
+          <el-input
+            ref="invitationInputRef"
+            :model-value="invitationLink"
+            readonly
+            @focus="selectInvitationLink"
+          />
+        </el-form-item>
+      </el-form>
+      <el-alert
+        title="请复制链接发送给租户负责人，该链接一次性有效。"
+        type="info"
+        :closable="false"
+        show-icon
+      />
+      <template #footer>
+        <el-button @click="invitationDialogVisible = false">关闭</el-button>
+        <el-button type="primary" @click="copyInvitationLink">复制链接</el-button>
+      </template>
+    </el-dialog>
+  </div>
 </template>
+
+<style scoped>
+.clickable-table :deep(.el-table__row) {
+  cursor: pointer;
+}
+
+.invite-card {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--app-border);
+  background-color: var(--app-surface-subtle);
+}
+
+.invite-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+</style>

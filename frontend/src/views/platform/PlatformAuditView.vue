@@ -53,18 +53,20 @@ function openPayload(row: PlatformAuditLog): void {
       <el-button :icon="Refresh" @click="reload()">刷新</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border size="small" row-key="id">
-      <el-table-column label="ID" width="100">
-        <template #default="{ row }"><IdCopy :id="row.id" /></template>
+    <el-table v-loading="loading" :data="rows" size="small" row-key="id">
+      <el-table-column label="操作类型" min-width="175" show-overflow-tooltip>
+        <template #default="{ row }">
+          <div class="cell-title">{{ row.action_label || row.action }}</div>
+          <div class="text-sub mono">{{ row.action }}</div>
+        </template>
       </el-table-column>
-      <el-table-column prop="action" label="操作" min-width="160" show-overflow-tooltip />
-      <el-table-column label="对象" min-width="160" show-overflow-tooltip>
+      <el-table-column label="目标对象" min-width="155" show-overflow-tooltip>
         <template #default="{ row }">{{ row.resource_type }} / {{ row.resource_id ?? '-' }}</template>
       </el-table-column>
-      <el-table-column label="租户" width="110">
+      <el-table-column label="租户" width="100">
         <template #default="{ row }"><IdCopy :id="row.tenant_id" /></template>
       </el-table-column>
-      <el-table-column label="操作人" width="150">
+      <el-table-column label="操作人" width="145">
         <template #default="{ row }">
           <span v-if="row.actor_name">{{ row.actor_name }}</span>
           <IdCopy v-else :id="row.actor_user_id" />
@@ -73,16 +75,16 @@ function openPayload(row: PlatformAuditLog): void {
       <el-table-column label="摘要" min-width="220" show-overflow-tooltip>
         <template #default="{ row }">{{ truncate(row.summary, 80) }}</template>
       </el-table-column>
-      <el-table-column prop="ip" label="IP" width="130" />
-      <el-table-column label="request_id" width="200" show-overflow-tooltip>
+      <el-table-column label="来源 IP / 请求号" width="175" show-overflow-tooltip>
         <template #default="{ row }">
-          <span class="mono">{{ textOrDash(row.request_id) }}</span>
+          <div>{{ textOrDash(row.ip) }}</div>
+          <div class="text-sub mono">{{ textOrDash(row.request_id) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="时间" width="170">
+      <el-table-column label="时间" width="165">
         <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column label="操作" width="85" fixed="right">
         <template #default="{ row }">
           <el-button text type="primary" size="small" @click="openPayload(row as PlatformAuditLog)">详情</el-button>
         </template>

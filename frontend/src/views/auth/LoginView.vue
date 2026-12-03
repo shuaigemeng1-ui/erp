@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
+import { Lock, Message } from '@element-plus/icons-vue'
 import { refreshCsrfToken } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { useEnterSession } from '@/composables/useEnterSession'
@@ -80,28 +81,43 @@ async function submit(): Promise<void> {
     loading.value = false
   }
 }
-
 </script>
 
 <template>
   <div class="auth-page">
     <div class="auth-card">
-      <h1 class="auth-title">ERP 登录</h1>
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
-        <el-form-item label="邮箱" prop="email">
+      <div class="auth-brand">
+        <span class="brand-mark">V</span>
+        <span class="brand-name" style="color: var(--app-text)">VentaSync</span>
+        <span class="auth-role-badge auth-role-badge--tenant">商家工作台</span>
+      </div>
+      <h1 class="auth-title">登录 ERP 业务系统</h1>
+      <p class="auth-subtitle">使用已激活的商家账号邮箱登录管理商品、库存、店铺与订单</p>
+
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        size="large"
+        @submit.prevent="submit"
+      >
+        <el-form-item label="登录邮箱" prop="email">
           <el-input
             v-model="form.email"
-            placeholder="请输入登录邮箱"
+            :prefix-icon="Message"
+            placeholder="name@company.com"
             autocomplete="username"
             clearable
             @keyup.enter="submit"
           />
         </el-form-item>
-        <el-form-item label="密码" prop="password">
+        <el-form-item label="登录密码" prop="password">
           <el-input
             v-model="form.password"
+            :prefix-icon="Lock"
             type="password"
-            placeholder="请输入登录密码"
+            placeholder="请输入密码"
             show-password
             autocomplete="current-password"
             @keyup.enter="submit"
@@ -110,10 +126,10 @@ async function submit(): Promise<void> {
         <div class="login-form-options">
           <el-checkbox v-model="remember" @change="onRememberChange">记住邮箱</el-checkbox>
         </div>
-        <el-button type="primary" :loading="loading" style="width: 100%" @click="submit">登录</el-button>
+        <el-button type="primary" :loading="loading" style="width: 100%" @click="submit">
+          登录商家工作台
+        </el-button>
       </el-form>
     </div>
   </div>
 </template>
-
-

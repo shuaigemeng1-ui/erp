@@ -105,53 +105,42 @@ onMounted(load)
         <el-option label="TikTok Shop" value="tiktok" />
         <el-option label="Shopee" value="shopee" />
       </el-select>
-      <el-select v-model="environment" style="width: 160px" @change="load">
+      <el-select v-model="environment" style="width: 150px" @change="load">
         <el-option label="生产环境" value="production" />
         <el-option label="测试环境" value="test" />
       </el-select>
       <el-button @click="load">刷新</el-button>
     </div>
 
-    <el-descriptions :column="3" border size="small" class="detail-descriptions">
-      <el-descriptions-item label="渠道">{{ channelLabel }}</el-descriptions-item>
-      <el-descriptions-item label="环境">
-        {{ environmentLabels[app?.environment ?? environment] ?? (app?.environment ?? environment) }}
-      </el-descriptions-item>
-      <el-descriptions-item label="状态">
+    <div class="channel-status-banner">
+      <div class="channel-status-left">
+        <span class="cell-title">{{ channelLabel }}</span>
+        <span class="text-sub">
+          {{ environmentLabels[app?.environment ?? environment] ?? (app?.environment ?? environment) }}
+        </span>
         <StatusTag :status="app?.status ?? 'inactive'" />
-      </el-descriptions-item>
-      <template v-if="isTikTok">
-        <el-descriptions-item label="App ID">
-          <span class="mono">{{ textOrDash(app?.app_id) }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="授权市场">
-          {{ app?.region || 'ROW' }}
-        </el-descriptions-item>
-        <el-descriptions-item label="应用密钥（App Key）">
-          <span class="mono">{{ textOrDash(app?.app_key) }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="App Secret">
-          <el-tag :type="app?.has_app_secret ? 'success' : 'info'" size="small">
-            {{ app?.has_app_secret ? '已配置（不回显）' : '未配置' }}
+      </div>
+      <div class="channel-status-right">
+        <template v-if="isTikTok">
+          <span class="text-sub">App ID: <span class="mono">{{ textOrDash(app?.app_id) }}</span></span>
+          <span class="text-sub">市场: {{ app?.region || 'ROW' }}</span>
+          <el-tag :type="app?.has_app_secret ? 'success' : 'info'" size="small" effect="plain">
+            {{ app?.has_app_secret ? 'App Secret 已配置' : 'App Secret 未配置' }}
           </el-tag>
-        </el-descriptions-item>
-      </template>
-      <template v-else>
-        <el-descriptions-item label="Partner ID">{{ textOrDash(app?.partner_id) }}</el-descriptions-item>
-        <el-descriptions-item label="Partner Key">
-          <el-tag :type="app?.has_partner_key ? 'success' : 'info'" size="small">
-            {{ app?.has_partner_key ? '已配置（不回显）' : '未配置' }}
+        </template>
+        <template v-else>
+          <span class="text-sub">Partner ID: <span class="mono">{{ textOrDash(app?.partner_id) }}</span></span>
+          <el-tag :type="app?.has_partner_key ? 'success' : 'info'" size="small" effect="plain">
+            {{ app?.has_partner_key ? 'Partner Key 已配置' : 'Partner Key 未配置' }}
           </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="Partner Secret">
-          <el-tag :type="app?.has_partner_secret ? 'success' : 'info'" size="small">
-            {{ app?.has_partner_secret ? '已配置（不回显）' : '未配置' }}
+          <el-tag :type="app?.has_partner_secret ? 'success' : 'info'" size="small" effect="plain">
+            {{ app?.has_partner_secret ? 'Partner Secret 已配置' : 'Partner Secret 未配置' }}
           </el-tag>
-        </el-descriptions-item>
-      </template>
-    </el-descriptions>
+        </template>
+      </div>
+    </div>
 
-    <el-form ref="formRef" v-loading="loading" :model="channelForm" :rules="rules" label-width="130px" style="max-width: 720px">
+    <el-form ref="formRef" v-loading="loading" :model="channelForm" :rules="rules" label-width="135px" style="max-width: 720px">
       <template v-if="isTikTok">
         <el-form-item label="App ID">
           <el-input v-model="channelForm.app_id" placeholder="TikTok Shop Partner Center 的 App ID（数字）" />
@@ -187,12 +176,35 @@ onMounted(load)
       </el-form-item>
       <el-form-item>
         <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
-        <span class="form-tip" style="margin-left: 8px">密钥加密保存，接口不回显明文。</span>
+        <span class="form-tip" style="margin-left: 10px">密钥加密保存，接口不回显明文。</span>
       </el-form-item>
     </el-form>
 
-    <el-alert v-if="isTikTok" type="info" :closable="false" show-icon style="max-width: 720px">
-      <p>把上面的回调地址加入 TikTok Shop 应用的白名单；保存 App ID / 应用密钥 / 应用密码后，租户即可在「店铺连接」发起 TikTok Shop 授权。</p>
+    <el-alert v-if="isTikTok" type="info" :closable="false" show-icon style="max-width: 720px; margin-top: 8px">
+      把上面的回调地址加入 TikTok Shop 应用白名单并保存密钥后，租户即可在「店铺连接」发起 TikTok Shop 授权。
     </el-alert>
   </el-card>
 </template>
+
+<style scoped>
+.channel-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--app-border);
+  background-color: var(--app-surface-subtle);
+  margin-bottom: 18px;
+}
+
+.channel-status-left,
+.channel-status-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+</style>

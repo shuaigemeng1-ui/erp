@@ -83,8 +83,21 @@ async function submit(): Promise<void> {
 <template>
   <div class="auth-page">
     <div class="auth-card">
-      <h1 class="auth-title">{{ requiresLogin ? '接受邀请' : '激活账号' }}</h1>
-      <p class="auth-subtitle">{{ requiresLogin ? (signedInAsInvitee ? '确认加入该租户' : '使用受邀账号的登录密码确认身份') : '设置登录密码后加入租户' }}</p>
+      <div class="auth-brand">
+        <span class="brand-mark">V</span>
+        <span class="brand-name" style="color: var(--app-text)">VentaSync</span>
+        <span class="auth-role-badge auth-role-badge--tenant">商家工作台</span>
+      </div>
+      <h1 class="auth-title">{{ requiresLogin ? '接受邀请' : '激活商家账号' }}</h1>
+      <p class="auth-subtitle">
+        {{
+          requiresLogin
+            ? signedInAsInvitee
+              ? '确认加入该租户空间'
+              : '使用受邀账号的登录密码确认身份'
+            : '设置登录密码后即可进入租户工作台'
+        }}
+      </p>
 
       <el-skeleton v-if="loading" :rows="4" animated />
 
@@ -107,7 +120,15 @@ async function submit(): Promise<void> {
           style="margin-bottom: 12px"
         />
 
-        <el-form v-else ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
+        <el-form
+          v-else
+          ref="formRef"
+          :model="form"
+          :rules="rules"
+          label-position="top"
+          size="large"
+          @submit.prevent="submit"
+        >
           <el-alert v-if="!requiresLogin && auth.isAuthenticated" type="warning" :closable="false" style="margin-bottom: 12px">
             <span>请先退出当前账号，再激活受邀账号。</span>
             <el-button text type="primary" @click="auth.logout()">退出当前账号</el-button>

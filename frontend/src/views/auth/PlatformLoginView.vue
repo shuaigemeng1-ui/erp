@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { Lock, Message } from '@element-plus/icons-vue'
 import { refreshCsrfToken } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -71,7 +72,7 @@ async function submit(): Promise<void> {
     }
     persistRemembered()
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    const target = redirect.startsWith('/platform/') ? redirect : '/platform/tenants'
+    const target = redirect.startsWith('/platform/') ? redirect : '/platform/overview'
     await router.replace(target)
   } catch {
     // 统一错误提示由 HTTP 层处理（非平台管理员会被后端拒绝）
@@ -79,28 +80,43 @@ async function submit(): Promise<void> {
     loading.value = false
   }
 }
-
 </script>
 
 <template>
   <div class="auth-page">
     <div class="auth-card">
-      <h1 class="auth-title">ERP 平台控制台</h1>
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
-        <el-form-item label="邮箱" prop="email">
+      <div class="auth-brand">
+        <span class="brand-mark">V</span>
+        <span class="brand-name" style="color: var(--app-text)">VentaSync</span>
+        <span class="auth-role-badge auth-role-badge--platform">平台总控</span>
+      </div>
+      <h1 class="auth-title">平台管理控制台</h1>
+      <p class="auth-subtitle">仅限平台管理员与运维人员登录，管理租户、实例与系统配置</p>
+
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        size="large"
+        @submit.prevent="submit"
+      >
+        <el-form-item label="管理员邮箱" prop="email">
           <el-input
             v-model="form.email"
-            placeholder="请输入平台管理员邮箱"
+            :prefix-icon="Message"
+            placeholder="admin@ventasync.local"
             autocomplete="username"
             clearable
             @keyup.enter="submit"
           />
         </el-form-item>
-        <el-form-item label="密码" prop="password">
+        <el-form-item label="登录密码" prop="password">
           <el-input
             v-model="form.password"
+            :prefix-icon="Lock"
             type="password"
-            placeholder="请输入登录密码"
+            placeholder="请输入密码"
             show-password
             autocomplete="current-password"
             @keyup.enter="submit"
@@ -110,7 +126,7 @@ async function submit(): Promise<void> {
           <el-checkbox v-model="remember" @change="onRememberChange">记住邮箱</el-checkbox>
         </div>
         <el-button type="primary" :loading="loading" style="width: 100%" @click="submit">
-          登录平台控制台
+          进入平台控制台
         </el-button>
       </el-form>
     </div>

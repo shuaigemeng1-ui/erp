@@ -5,6 +5,7 @@ import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { catalogApi } from '@/api/catalog'
 import { isAbortError } from '@/api/http'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import type { CatalogOption, CatalogOptionKind, CatalogOptions, SupplierOption } from '@/types/catalog'
 
 type ResourceKind = 'supplier' | CatalogOptionKind
@@ -139,16 +140,20 @@ async function toggleStatus(row: ResourceRow): Promise<void> {
 </script>
 
 <template>
-  <el-card shadow="never">
+  <PageHeader title="商品资料" subtitle="维护供应商档案、品牌、类目层级、特性标签与包材基础资料。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <el-button v-if="canManage" type="primary" :icon="Plus" :disabled="loading || !!togglingId" @click="openEditor()">新增{{ activeLabel }}</el-button>
+    </template>
+  </PageHeader>
+
+  <el-card shadow="never" class="page-card">
     <el-tabs v-model="activeKind">
       <el-tab-pane v-for="section in sections" :key="section.value" :label="section.label" :name="section.value" />
     </el-tabs>
     <div class="settings-toolbar">
       <el-input v-model="query" :prefix-icon="Search" clearable :placeholder="activeKind === 'supplier' ? '搜索编号、名称、联系人或联系方式' : '搜索名称'" class="settings-search" />
-      <div class="settings-actions">
-        <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
-        <el-button v-if="canManage" type="primary" :icon="Plus" :disabled="loading || !!togglingId" @click="openEditor()">新增{{ activeLabel }}</el-button>
-      </div>
+      <span class="text-muted num" style="font-size: 13px; align-self: center">共 {{ filteredRows.length }} 项</span>
     </div>
     <el-alert v-if="loadFailed" title="资料加载失败，请刷新重试" type="error" :closable="false" class="load-error" />
     <el-table v-loading="loading" :data="pagedRows" row-key="id" empty-text="暂无资料">

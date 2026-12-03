@@ -7,6 +7,7 @@ import { tasksApi } from '@/api/tasks'
 import { useTableQuery } from '@/composables/useTableQuery'
 import { useTenantTask } from '@/composables/useTenantTask'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import IdCopy from '@/components/IdCopy.vue'
@@ -18,6 +19,7 @@ import type { SyncRun, SyncRunDetail, SyncSchedule } from '@/types'
 const tenant = useTenantStore()
 const tid = (): string => tenant.requireTenantId()
 const { submitAndPoll } = useTenantTask()
+const activeTab = ref<'runs' | 'schedules'>('runs')
 
 const query = reactive({
   job_type: '',
@@ -158,119 +160,132 @@ onMounted(() => {
 </script>
 
 <template>
-  <el-card v-if="syncSettings && tenant.has('tenant.setting.manage')" shadow="never" class="page-card">
-    <el-space :size="24">
-      <span>订单同步 <el-switch :model-value="syncSettings.order_sync_enabled" :loading="settingsSaving" @change="(value: string | number | boolean) => toggleSyncSetting('order_sync_enabled', value)" /></span>
-      <span>平台库存推送 <el-switch :model-value="syncSettings.stock_push_enabled" :loading="settingsSaving" @change="(value: string | number | boolean) => toggleSyncSetting('stock_push_enabled', value)" /></span>
-    </el-space>
-  </el-card>
-  <el-card shadow="never" class="page-card">
-    <div class="filter-bar">
-      <el-select v-model="query.job_type" placeholder="任务类型" clearable style="width: 180px" @change="search()">
-        <el-option v-for="(label, value) in jobTypeLabels" :key="value" :label="label" :value="value" />
-      </el-select>
-      <el-select v-model="query.status" placeholder="状态" clearable style="width: 150px" @change="search()">
-        <el-option label="等待中" value="pending" />
-        <el-option label="执行中" value="running" />
-        <el-option label="成功" value="succeeded" />
-        <el-option label="失败" value="failed" />
-        <el-option label="部分成功" value="partial" />
-      </el-select>
-      <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
-      <el-button :icon="Refresh" @click="reload()">刷新</el-button>
-    </div>
-
-    <el-table v-loading="loading" :data="rows" border size="small" row-key="id">
-      <el-table-column label="任务 ID" width="110">
-        <template #default="{ row }"><IdCopy :id="row.id" /></template>
-      </el-table-column>
-      <el-table-column label="类型" width="150">
-        <template #default="{ row }">{{ labelOf(jobTypeLabels, row.job_type) }}</template>
-      </el-table-column>
-      <el-table-column label="店铺" width="150" show-overflow-tooltip>
-        <template #default="{ row }">{{ textOrDash(row.store_name) }}</template>
-      </el-table-column>
-      <el-table-column label="状态" width="120">
-        <template #default="{ row }"><StatusTag :status="row.status" /></template>
-      </el-table-column>
-      <el-table-column label="触发方式" width="110">
-        <template #default="{ row }">{{ labelOf(triggeredByLabels, row.triggered_by) }}</template>
-      </el-table-column>
-      <el-table-column label="开始时间" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.started_at) }}</template>
-      </el-table-column>
-      <el-table-column label="结束时间" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.finished_at) }}</template>
-      </el-table-column>
-      <el-table-column label="处理条数" width="100" align="right">
-        <template #default="{ row }">{{ row.total_processed ?? '-' }}</template>
-      </el-table-column>
-      <el-table-column label="错误" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">{{ textOrDash(row.error_message) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="130" fixed="right">
-        <template #default="{ row }">
-          <el-button text type="primary" size="small" @click="openDetail(row as SyncRun)">详情</el-button>
-          <el-button
-            v-if="(row.status === 'failed' || row.status === 'partial') && canRetry(row as SyncRun)"
-            text
-            type="warning"
-            size="small"
-            :loading="retryingId === row.id"
-            @click="retry(row as SyncRun)"
-          >
-            重试
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <PaginationBar
-      :total="total"
-      :page="page"
-      :page-size="pageSize"
-      @page-change="handlePageChange"
-      @size-change="handleSizeChange"
-    />
-  </el-card>
+  <PageHeader title="同步任务" subtitle="查看异步同步执行历史、错误重试记录及自动同步开关与定时策略。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading || scheduleLoading" @click="reload(); loadSchedules()">刷新</el-button>
+    </template>
+  </PageHeader>
 
   <el-card shadow="never" class="page-card">
-    <div class="table-toolbar">
-      <span style="font-weight: 600">定时同步配置</span>
-      <el-button :icon="Refresh" @click="loadSchedules">刷新</el-button>
-    </div>
-    <el-table v-loading="scheduleLoading" :data="schedules" border size="small" row-key="id" empty-text="暂无定时配置">
-      <el-table-column label="ID" width="110">
-        <template #default="{ row }"><IdCopy :id="row.id" /></template>
-      </el-table-column>
-      <el-table-column label="任务类型" width="170">
-        <template #default="{ row }">{{ labelOf(jobTypeLabels, row.job_type) }}</template>
-      </el-table-column>
-      <el-table-column label="店铺" width="160" show-overflow-tooltip>
-        <template #default="{ row }">{{ textOrDash(row.store_name) }}</template>
-      </el-table-column>
-      <el-table-column label="间隔（分钟）" width="130" align="right">
-        <template #default="{ row }">
-          <el-button text type="primary" size="small" :disabled="!tenant.has('task.schedule.manage')" @click="openInterval(row as SyncSchedule)">{{ row.interval_minutes }}</el-button>
-        </template>
-      </el-table-column>
-      <el-table-column label="启用" width="100">
-        <template #default="{ row }">
-          <el-switch
-            :model-value="row.enabled"
-            :disabled="!tenant.has('task.schedule.manage')"
-            :loading="scheduleSavingId === row.id"
-            @change="(value: string | number | boolean) => onToggleSchedule(row as SyncSchedule, value)"
-          />
-        </template>
-      </el-table-column>
-      <el-table-column label="上次执行" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.last_run_at) }}</template>
-      </el-table-column>
-      <el-table-column label="下次执行" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.next_run_at) }}</template>
-      </el-table-column>
-    </el-table>
+    <el-tabs v-model="activeTab">
+      <el-tab-pane label="同步记录" name="runs">
+        <div class="filter-bar">
+          <el-select v-model="query.job_type" placeholder="任务类型" clearable style="width: 180px" @change="search()">
+            <el-option v-for="(label, value) in jobTypeLabels" :key="value" :label="label" :value="value" />
+          </el-select>
+          <el-select v-model="query.status" placeholder="状态" clearable style="width: 150px" @change="search()">
+            <el-option label="等待中" value="pending" />
+            <el-option label="执行中" value="running" />
+            <el-option label="成功" value="succeeded" />
+            <el-option label="失败" value="failed" />
+            <el-option label="部分成功" value="partial" />
+          </el-select>
+          <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
+        </div>
+
+        <el-table v-loading="loading" :data="rows" border row-key="id">
+          <el-table-column label="任务 ID" width="110">
+            <template #default="{ row }"><IdCopy :id="row.id" /></template>
+          </el-table-column>
+          <el-table-column label="类型" width="150">
+            <template #default="{ row }">{{ labelOf(jobTypeLabels, row.job_type) }}</template>
+          </el-table-column>
+          <el-table-column label="店铺" width="150" show-overflow-tooltip>
+            <template #default="{ row }">{{ textOrDash(row.store_name) }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="120">
+            <template #default="{ row }"><StatusTag :status="row.status" /></template>
+          </el-table-column>
+          <el-table-column label="触发方式" width="110">
+            <template #default="{ row }">{{ labelOf(triggeredByLabels, row.triggered_by) }}</template>
+          </el-table-column>
+          <el-table-column label="开始时间" width="170">
+            <template #default="{ row }"><span class="num">{{ formatDateTime(row.started_at) }}</span></template>
+          </el-table-column>
+          <el-table-column label="结束时间" width="170">
+            <template #default="{ row }"><span class="num">{{ formatDateTime(row.finished_at) }}</span></template>
+          </el-table-column>
+          <el-table-column label="处理条数" width="100" align="right">
+            <template #default="{ row }"><span class="num">{{ row.total_processed ?? '-' }}</span></template>
+          </el-table-column>
+          <el-table-column label="错误" min-width="180" show-overflow-tooltip>
+            <template #default="{ row }">{{ textOrDash(row.error_message) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="130" fixed="right">
+            <template #default="{ row }">
+              <el-button text type="primary" size="small" @click="openDetail(row as SyncRun)">详情</el-button>
+              <el-button
+                v-if="(row.status === 'failed' || row.status === 'partial') && canRetry(row as SyncRun)"
+                text
+                type="warning"
+                size="small"
+                :loading="retryingId === row.id"
+                @click="retry(row as SyncRun)"
+              >
+                重试
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <PaginationBar
+          :total="total"
+          :page="page"
+          :page-size="pageSize"
+          @page-change="handlePageChange"
+          @size-change="handleSizeChange"
+        />
+      </el-tab-pane>
+
+      <el-tab-pane label="同步开关与定时" name="schedules">
+        <div
+          v-if="syncSettings && tenant.has('tenant.setting.manage')"
+          style="display: flex; align-items: center; gap: 28px; padding: 12px 16px; background: var(--erp-surface-subtle); border: 1px solid var(--erp-border); border-radius: var(--erp-radius-md); margin-bottom: 16px"
+        >
+          <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500">
+            订单同步
+            <el-switch :model-value="syncSettings.order_sync_enabled" :loading="settingsSaving" @change="(value: string | number | boolean) => toggleSyncSetting('order_sync_enabled', value)" />
+          </span>
+          <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 500">
+            平台库存推送
+            <el-switch :model-value="syncSettings.stock_push_enabled" :loading="settingsSaving" @change="(value: string | number | boolean) => toggleSyncSetting('stock_push_enabled', value)" />
+          </span>
+        </div>
+
+        <el-table v-loading="scheduleLoading" :data="schedules" border row-key="id" empty-text="暂无定时配置">
+          <el-table-column label="ID" width="110">
+            <template #default="{ row }"><IdCopy :id="row.id" /></template>
+          </el-table-column>
+          <el-table-column label="任务类型" width="170">
+            <template #default="{ row }">{{ labelOf(jobTypeLabels, row.job_type) }}</template>
+          </el-table-column>
+          <el-table-column label="店铺" width="160" show-overflow-tooltip>
+            <template #default="{ row }">{{ textOrDash(row.store_name) }}</template>
+          </el-table-column>
+          <el-table-column label="间隔（分钟）" width="130" align="right">
+            <template #default="{ row }">
+              <el-button text type="primary" size="small" :disabled="!tenant.has('task.schedule.manage')" @click="openInterval(row as SyncSchedule)">{{ row.interval_minutes }}</el-button>
+            </template>
+          </el-table-column>
+          <el-table-column label="启用" width="100">
+            <template #default="{ row }">
+              <el-switch
+                :model-value="row.enabled"
+                :disabled="!tenant.has('task.schedule.manage')"
+                :loading="scheduleSavingId === row.id"
+                @change="(value: string | number | boolean) => onToggleSchedule(row as SyncSchedule, value)"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column label="上次执行" width="170">
+            <template #default="{ row }"><span class="num">{{ formatDateTime(row.last_run_at) }}</span></template>
+          </el-table-column>
+          <el-table-column label="下次执行" width="170">
+            <template #default="{ row }"><span class="num">{{ formatDateTime(row.next_run_at) }}</span></template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+    </el-tabs>
   </el-card>
 
   <!-- 任务详情 -->

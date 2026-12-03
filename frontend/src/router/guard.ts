@@ -21,11 +21,11 @@ export function setupRouterGuards(router: Router): void {
         if (authenticated) {
           if (to.name === 'platform-login') {
             // 已以平台身份登录时直接进控制台；租户身份访问则允许切换到平台登录
-            if (auth.isPlatformMode && auth.hasPlatformAccess) return { path: '/platform/tenants' }
+            if (auth.isPlatformMode && auth.hasPlatformAccess) return { path: '/platform/overview' }
             return true
           }
           return auth.isPlatformMode
-            ? { path: '/platform/tenants' }
+            ? { path: '/platform/overview' }
             : { path: resolveHomePath() }
         }
       }
@@ -49,12 +49,12 @@ export function setupRouterGuards(router: Router): void {
 
     // 租户选择页：平台会话不允许进入
     if (to.name === 'tenant-select') {
-      if (auth.isPlatformMode) return { path: '/platform/tenants' }
+      if (auth.isPlatformMode) return { path: '/platform/overview' }
       return true
     }
 
     if (to.meta.tenant) {
-      if (auth.isPlatformMode) return { path: '/platform/tenants' }
+      if (auth.isPlatformMode) return { path: '/platform/overview' }
       const ready = await tenant.ensureReady()
       if (!ready) return { name: 'tenant-select' }
       const membership = auth.tenants.find((item) => item.id === tenant.activeTenantId)

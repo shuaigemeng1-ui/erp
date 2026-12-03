@@ -391,17 +391,17 @@ const emit = defineEmits<{
 
 .monitor-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
-  margin-bottom: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .monitor-card-item {
   min-width: 0;
-  padding: 10px 12px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 12px 14px;
+  background: var(--app-surface-subtle);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
 }
 
 .monitor-card-head {
@@ -415,21 +415,22 @@ const emit = defineEmits<{
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
+  color: var(--app-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .monitor-card-meta {
   margin-top: 6px;
-  color: var(--el-text-color-secondary);
+  color: var(--app-muted);
   font-size: 12px;
 }
 
 .monitor-card-detail {
   margin-top: 4px;
   overflow: hidden;
-  color: var(--el-text-color-secondary);
-  font-size: 11px;
+  color: var(--app-muted);
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -437,14 +438,15 @@ const emit = defineEmits<{
 .monitor-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .monitor-detail-card {
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
 }
 
 .monitor-detail-title {
@@ -452,38 +454,41 @@ const emit = defineEmits<{
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  margin-bottom: 10px;
+  font-size: 13.5px;
   font-weight: 600;
+  color: var(--app-text);
 }
 
 .monitor-detail-title .text-muted {
   font-weight: 400;
+  font-size: 12px;
 }
 
 .monitor-metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .monitor-metric {
-  padding: 8px 10px;
-  background: var(--el-fill-color-lighter);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 4px;
+  padding: 10px 12px;
+  background: var(--app-surface-subtle);
+  border: 1px solid var(--app-border-soft);
+  border-radius: 8px;
 }
 
 .monitor-metric-label {
-  color: var(--el-text-color-secondary);
+  color: var(--app-muted);
   font-size: 12px;
 }
 
 .monitor-metric-value {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 

@@ -6,6 +6,7 @@ import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { catalogApi } from '@/api/catalog'
 import { useTenantStore } from '@/stores/tenant'
 import { useTableQuery } from '@/composables/useTableQuery'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import SpuBasicFields from '@/components/SpuBasicFields.vue'
 import SkuEditor from '@/components/SkuEditor.vue'
@@ -88,15 +89,22 @@ async function archive(product: Product): Promise<void> {
 onMounted(loadOptions)
 </script>
 <template>
+  <PageHeader title="商品管理" subtitle="维护 SPU/SKU 主数据、规格成本、包材重量与归档状态。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+      <el-button v-if="canCreate" type="primary" :icon="Plus" @click="openCreate">新建 SPU</el-button>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
     <div class="filter-bar">
-      <el-input v-model="query.q" clearable placeholder="SPU / SKU / 别名 / 中英文名称" style="width:300px" @keyup.enter="search()" />
-      <el-select v-model="query.sales_status" clearable placeholder="销售状态" style="width:130px" @change="search()"><el-option v-for="item in spuStatuses" :key="item.value" :label="item.label" :value="item.value" /></el-select>
-      <el-select v-model="query.sales_type" clearable placeholder="销售类型" style="width:130px" @change="search()"><el-option v-for="item in salesTypes" :key="item.value" :label="item.label" :value="item.value" /></el-select>
-      <el-button type="primary" :icon="Search" @click="search()">查询</el-button><el-button :icon="Refresh" @click="reload()">刷新</el-button><el-button text @click="moreFilters = !moreFilters">更多筛选</el-button>
-      <div style="flex:1" />
+      <el-input v-model="query.q" clearable placeholder="SPU / SKU / 别名 / 中英文名称" style="width: 280px" @keyup.enter="search()" />
+      <el-select v-model="query.sales_status" clearable placeholder="销售状态" style="width: 130px" @change="search()"><el-option v-for="item in spuStatuses" :key="item.value" :label="item.label" :value="item.value" /></el-select>
+      <el-select v-model="query.sales_type" clearable placeholder="销售类型" style="width: 130px" @change="search()"><el-option v-for="item in salesTypes" :key="item.value" :label="item.label" :value="item.value" /></el-select>
+      <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
+      <el-button text @click="moreFilters = !moreFilters">{{ moreFilters ? '收起筛选' : '更多筛选' }}</el-button>
+      <div style="flex: 1" />
       <el-popover trigger="click" width="230"><template #reference><el-button>显示列</el-button></template><el-checkbox-group v-model="selectedColumns" class="column-options"><el-checkbox v-for="column in availableColumns" :key="column.key" :label="column.label" :value="column.key" /></el-checkbox-group></el-popover>
-      <el-button v-if="canCreate" type="primary" :icon="Plus" @click="openCreate">新建 SPU</el-button>
     </div>
     <div v-if="moreFilters" class="filter-bar secondary-filters">
       <el-select v-model="query.brand" clearable filterable placeholder="品牌" @change="search()"><el-option v-for="item in options.brand" :key="item.id" :label="item.name" :value="item.name" /></el-select>
@@ -107,7 +115,7 @@ onMounted(loadOptions)
       <el-select v-model="query.status" clearable placeholder="归档状态" @change="search()"><el-option label="未归档" value="active" /><el-option label="已归档" value="archived" /></el-select>
     </div>
     <el-table v-loading="loading" :data="rows" border row-key="id">
-      <el-table-column label="图片" width="80"><template #default="{ row }"><el-image v-if="row.primary_image || row.images?.length" :src="row.primary_image || row.images[0].url" fit="cover" style="width:48px;height:48px" /><span v-else>—</span></template></el-table-column>
+      <el-table-column label="图片" width="76"><template #default="{ row }"><el-image v-if="row.primary_image || row.images?.length" :src="row.primary_image || row.images[0].url" fit="cover" style="width: 44px; height: 44px; border-radius: 6px; display: block" /><span v-else class="text-muted">—</span></template></el-table-column>
       <el-table-column label="SPU 编号" width="155" fixed><template #default="{ row }"><el-link type="primary" @click="router.push(`/products/${row.id}`)">{{ row.code }}</el-link></template></el-table-column>
       <el-table-column label="商品中文名称" min-width="200"><template #default="{ row }"><el-link @click="router.push(`/products/${row.id}`)">{{ row.name }}</el-link><el-tag v-if="row.status === 'archived'" size="small" type="info" style="margin-left:6px">已归档</el-tag></template></el-table-column>
       <el-table-column v-for="column in availableColumns.filter((c) => selectedColumns.includes(c.key))" :key="column.key" :label="column.label" :width="column.width" show-overflow-tooltip><template #default="{ row }">{{ display(row as Product, column.key) }}</template></el-table-column>

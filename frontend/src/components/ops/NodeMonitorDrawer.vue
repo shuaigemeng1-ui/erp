@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Edit, Refresh } from '@element-plus/icons-vue'
 import { opsApi, type OpsRelease } from '@/api/ops'
 import { useMonitoringOverview } from '@/composables/useMonitoringOverview'
 import MonitoringOverviewPanel from './MonitoringOverviewPanel.vue'
@@ -52,6 +53,7 @@ const emit = defineEmits<{
 }>()
 
 const drawerVisible = ref(false)
+const activeTab = ref<'nodes' | 'metrics' | 'health' | 'maintenance'>('nodes')
 const detailLoading = ref(false)
 const currentInstance = ref<OpsInstance | null>(null)
 const nodes = ref<OpsServerNode[]>([])
@@ -59,7 +61,7 @@ const maintenancePanelRef = ref<InstanceType<typeof NodeMaintenancePanel> | null
 let detailRequestSeq = 0
 
 const drawerTitle = computed(() =>
-  currentInstance.value ? `实例详情：${currentInstance.value.name}` : '实例详情',
+  currentInstance.value ? `实例管理：${currentInstance.value.name}` : '实例详情',
 )
 
 const selectedNode = ref<OpsServerNode | null>(null)
@@ -174,6 +176,7 @@ function handleTrendRangeChange(key: TrendRangeKey): void {
 async function loadNodeMetrics(node: OpsServerNode): Promise<void> {
   const seq = ++metricsRequestSeq
   selectedNode.value = node
+  activeTab.value = 'metrics'
   metricsLoading.value = true
   metricsData.value = null
   void loadAggregates(node)
@@ -188,6 +191,22 @@ async function loadNodeMetrics(node: OpsServerNode): Promise<void> {
   }
 }
 
+function handleSelectMetricNode(nodeId: string): void {
+  const found = nodes.value.find((item) => item.id === nodeId)
+  if (found) void loadNodeMetrics(found)
+}
+
+function defaultPreferredNode(nodeList: OpsServerNode[]): OpsServerNode | null {
+  return nodeList.find((item) => item.status === 'online') ?? nodeList[0] ?? null
+}
+
+watch(activeTab, (tab) => {
+  if (tab === 'metrics' && !selectedNode.value && nodes.value.length) {
+    const preferred = defaultPreferredNode(nodes.value)
+    if (preferred) void loadNodeMetrics(preferred)
+  }
+})
+
 async function loadDetail(instanceId: string): Promise<void> {
   const seq = ++detailRequestSeq
   detailLoading.value = true
@@ -199,9 +218,12 @@ async function loadDetail(instanceId: string): Promise<void> {
     void maintenancePanelRef.value?.load(detail.id)
     if (selectedNode.value) {
       selectedNode.value = nodeList.find((node) => node.id === selectedNode.value?.id) ?? selectedNode.value
+    } else if (activeTab.value === 'metrics') {
+      const preferred = defaultPreferredNode(nodeList)
+      if (preferred) void loadNodeMetrics(preferred)
     }
   } catch {
-    // 统一请求层已经展示错误，这里保留当前已加载内容
+    // 保留当前已加载内容
   } finally {
     if (seq === detailRequestSeq) detailLoading.value = false
   }
@@ -209,6 +231,7 @@ async function loadDetail(instanceId: string): Promise<void> {
 
 function open(row: OpsInstance): void {
   drawerVisible.value = true
+  activeTab.value = 'nodes'
   currentInstance.value = row
   nodes.value = []
   selectedNode.value = null
@@ -232,165 +255,177 @@ defineExpose({ open, reload })
 </script>
 
 <template>
-  <el-drawer v-model="drawerVisible" :title="drawerTitle" size="900px" destroy-on-close>
+  <el-drawer v-model="drawerVisible" :title="drawerTitle" size="880px" destroy-on-close>
     <div v-loading="detailLoading" class="drawer-body">
       <template v-if="currentInstance">
-        <div class="section-head">
-          <span>基本信息</span>
-          <el-button text type="primary" size="small" @click="emit('edit', currentInstance)">
-            编辑实例
-          </el-button>
+        <div class="drawer-summary">
+          <div class="drawer-summary-left">
+            <div class="drawer-summary-tags">
+              <el-tag :type="instanceTagType(currentInstance.status)" size="small" disable-transitions>
+                {{ instanceStatusText(currentInstance.status) }}
+              </el-tag>
+              <el-tag
+                v-if="currentInstance.deployment_mode"
+                :type="deploymentModeType(currentInstance.deployment_mode)"
+                size="small"
+                effect="plain"
+                disable-transitions
+              >
+                {{ deploymentModeText(currentInstance.deployment_mode) }}
+              </el-tag>
+              <span class="mono text-sub">{{ currentInstance.domain }}</span>
+            </div>
+            <div class="drawer-summary-meta text-sub">
+              <span>租户：{{ textOrDash(currentInstance.tenant_name) }}</span>
+              <span>版本：{{ actualVersionFor(currentInstance) }}</span>
+              <span>节点：在线 {{ currentInstance.online_node_count }}/{{ currentInstance.node_count }}</span>
+              <span v-if="currentInstance.open_alert_count" class="text-danger">
+                告警：{{ currentInstance.open_alert_count }} 条
+              </span>
+            </div>
+          </div>
+
+          <div class="drawer-summary-actions">
+            <el-button size="small" :icon="Refresh" @click="reload">刷新</el-button>
+            <el-button size="small" type="primary" plain :icon="Edit" @click="emit('edit', currentInstance)">
+              编辑实例
+            </el-button>
+          </div>
         </div>
 
-        <el-descriptions :column="2" border size="small" class="detail-descriptions">
-          <el-descriptions-item label="实例 ID">
-            <IdCopy :id="currentInstance.id" />
-          </el-descriptions-item>
-          <el-descriptions-item label="租户">
-            <div>{{ textOrDash(currentInstance.tenant_name) }}</div>
-            <IdCopy :id="currentInstance.tenant_id" />
-          </el-descriptions-item>
-          <el-descriptions-item label="实例名称">{{ currentInstance.name }}</el-descriptions-item>
-          <el-descriptions-item label="域名">
-            <span class="mono">{{ currentInstance.domain }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="环境">
-            {{ environmentText(currentInstance.environment) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="instanceTagType(currentInstance.status)" size="small" disable-transitions>
-              {{ instanceStatusText(currentInstance.status) }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="实际版本">
-            {{ actualVersionFor(currentInstance) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间">
-            {{ formatDateTime(currentInstance.created_at) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="服务器节点">
-            {{ currentInstance.node_count }} 个（在线 {{ currentInstance.online_node_count }} 个）
-          </el-descriptions-item>
-          <el-descriptions-item label="未恢复告警">
-            <el-tag v-if="currentInstance.open_alert_count" type="danger" size="small" disable-transitions>
-              {{ currentInstance.open_alert_count }}
-            </el-tag>
-            <span v-else class="text-muted">0</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="备注" :span="2">
-            {{ textOrDash(currentInstance.notes) }}
-          </el-descriptions-item>
-        </el-descriptions>
+        <el-tabs v-model="activeTab" class="drawer-tabs">
+          <el-tab-pane label="节点与接入" name="nodes">
+            <NodeListTable
+              :nodes="nodes"
+              :instance-name="currentInstance.name"
+              :probing-node-id="probingNodeId"
+              :enrollment-loading="enrollmentLoading"
+              @generate-enrollment="generateEnrollment"
+              @probe="probeNode"
+              @load-metrics="loadNodeMetrics"
+              @open-ssh="emit('open-ssh', $event)"
+            />
+          </el-tab-pane>
 
-        <div class="section-head">
-          <span>部署与迁移</span>
-        </div>
-        <el-descriptions :column="2" border size="small" class="detail-descriptions">
-          <el-descriptions-item label="部署模式">
-            <el-tag
-              v-if="currentInstance.deployment_mode"
-              :type="deploymentModeType(currentInstance.deployment_mode)"
-              size="small"
-              disable-transitions
-            >
-              {{ deploymentModeText(currentInstance.deployment_mode) }}
-            </el-tag>
-            <span v-else class="text-muted">-</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="迁移状态">
-            <el-tag
-              v-if="currentInstance.migration_status"
-              :type="migrationStatusType(currentInstance.migration_status)"
-              size="small"
-              disable-transitions
-            >
-              {{ migrationStatusText(currentInstance.migration_status) }}
-            </el-tag>
-            <span v-else class="text-muted">-</span>
-          </el-descriptions-item>
-        </el-descriptions>
-        <el-alert
-          v-if="centerOperationsBlockedReason(currentInstance)"
-          type="warning"
-          :closable="false"
-          show-icon
-          :title="`${centerOperationsBlockedReason(currentInstance)}；升级与启用按钮已禁用。`"
-        />
+          <el-tab-pane label="资源监控" name="metrics">
+            <div v-if="nodes.length > 1" class="node-selector-bar">
+              <span class="text-sub">选择节点：</span>
+              <el-select
+                :model-value="selectedNode?.id ?? ''"
+                size="small"
+                style="width: 260px"
+                @change="handleSelectMetricNode"
+              >
+                <el-option
+                  v-for="node in nodes"
+                  :key="node.id"
+                  :label="`${node.hostname || node.node_uuid} (${node.status})`"
+                  :value="node.id"
+                />
+              </el-select>
+            </div>
 
-        <div class="section-head">
-          <span>发布与升级</span>
-        </div>
-        <el-descriptions :column="2" border size="small" class="detail-descriptions">
-          <el-descriptions-item label="目标版本">
-            <span class="mono">{{ textOrDash(currentInstance.target_version) }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="升级状态">
-            <el-tag
-              v-if="currentInstance.upgrade_status"
-              :type="upgradeStatusType(currentInstance.upgrade_status)"
-              size="small"
-              disable-transitions
-            >
-              {{ upgradeStatusText(currentInstance.upgrade_status) }}
-            </el-tag>
-            <span v-else class="text-muted">-</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="Agent 版本">
-            {{ textOrDash(currentInstance.agent_version) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="Executor 版本">
-            {{ textOrDash(currentInstance.executor_version) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="DB 版本">
-            <span class="mono">{{ textOrDash(currentInstance.db_version) }}</span>
-          </el-descriptions-item>
-          <el-descriptions-item label="目标发布 commit">
-            <span class="commit-full mono">{{ targetReleaseCommit(currentInstance) }}</span>
-          </el-descriptions-item>
-        </el-descriptions>
+            <NodeTrendCharts
+              :selected-node="selectedNode"
+              :metrics-data="metricsData"
+              :metrics-loading="metricsLoading"
+              :metrics-minutes="metricsMinutes"
+              :aggregates-data="aggregatesData"
+              :aggregates-loading="aggregatesLoading"
+              :trend-range-key="trendRangeKey"
+              @refresh-metrics="selectedNode && loadNodeMetrics(selectedNode)"
+              @range-change="handleTrendRangeChange"
+            />
+          </el-tab-pane>
 
-        <NodeMaintenancePanel
-          ref="maintenancePanelRef"
-          :instance-id="currentInstance.id"
-          @changed="emit('changed')"
-        />
+          <el-tab-pane label="服务健康" name="health">
+            <MonitoringOverviewPanel
+              variant="drawer"
+              :loading="monitoringLoading"
+              :overall="monitoringOverall"
+              :checked-at="monitoringCheckedAt"
+              :components="monitoringComponents"
+              :derived="monitoringDerived"
+              :performance="businessPerformance"
+              :routes="performanceRoutes"
+              :public-probes="publicProbes"
+              :show-monitoring="showMonitoring"
+              @refresh="loadMonitoring(currentInstance?.id)"
+            />
+          </el-tab-pane>
 
-        <MonitoringOverviewPanel
-          variant="drawer"
-          :loading="monitoringLoading"
-          :overall="monitoringOverall"
-          :checked-at="monitoringCheckedAt"
-          :components="monitoringComponents"
-          :derived="monitoringDerived"
-          :performance="businessPerformance"
-          :routes="performanceRoutes"
-          :public-probes="publicProbes"
-          :show-monitoring="showMonitoring"
-          @refresh="loadMonitoring(currentInstance?.id)"
-        />
+          <el-tab-pane label="升级与维护" name="maintenance">
+            <el-alert
+              v-if="centerOperationsBlockedReason(currentInstance)"
+              type="warning"
+              :closable="false"
+              show-icon
+              style="margin-bottom: 14px"
+              :title="`${centerOperationsBlockedReason(currentInstance)}；中心侧写操作与一键升级已禁用。`"
+            />
 
-        <NodeListTable
-          :nodes="nodes"
-          :instance-name="currentInstance.name"
-          :probing-node-id="probingNodeId"
-          :enrollment-loading="enrollmentLoading"
-          @generate-enrollment="generateEnrollment"
-          @probe="probeNode"
-          @load-metrics="loadNodeMetrics"
-          @open-ssh="emit('open-ssh', $event)"
-        />
+            <el-descriptions :column="2" border size="small" class="detail-descriptions">
+              <el-descriptions-item label="实例 ID"><IdCopy :id="currentInstance.id" /></el-descriptions-item>
+              <el-descriptions-item label="租户 ID"><IdCopy :id="currentInstance.tenant_id" /></el-descriptions-item>
+              <el-descriptions-item label="环境">{{ environmentText(currentInstance.environment) }}</el-descriptions-item>
+              <el-descriptions-item label="创建时间">{{ formatDateTime(currentInstance.created_at) }}</el-descriptions-item>
+              <el-descriptions-item label="部署模式">
+                <el-tag
+                  v-if="currentInstance.deployment_mode"
+                  :type="deploymentModeType(currentInstance.deployment_mode)"
+                  size="small"
+                  disable-transitions
+                >
+                  {{ deploymentModeText(currentInstance.deployment_mode) }}
+                </el-tag>
+                <span v-else class="text-muted">-</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="迁移状态">
+                <el-tag
+                  v-if="currentInstance.migration_status"
+                  :type="migrationStatusType(currentInstance.migration_status)"
+                  size="small"
+                  disable-transitions
+                >
+                  {{ migrationStatusText(currentInstance.migration_status) }}
+                </el-tag>
+                <span v-else class="text-muted">-</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="目标版本">
+                <span class="mono">{{ textOrDash(currentInstance.target_version) }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="升级状态">
+                <el-tag
+                  v-if="currentInstance.upgrade_status"
+                  :type="upgradeStatusType(currentInstance.upgrade_status)"
+                  size="small"
+                  disable-transitions
+                >
+                  {{ upgradeStatusText(currentInstance.upgrade_status) }}
+                </el-tag>
+                <span v-else class="text-muted">-</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="Agent / Executor">
+                {{ textOrDash(currentInstance.agent_version) }} / {{ textOrDash(currentInstance.executor_version) }}
+              </el-descriptions-item>
+              <el-descriptions-item label="DB 版本">
+                <span class="mono">{{ textOrDash(currentInstance.db_version) }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="目标发布 commit" :span="2">
+                <span class="commit-full mono">{{ targetReleaseCommit(currentInstance) }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="备注" :span="2">
+                {{ textOrDash(currentInstance.notes) }}
+              </el-descriptions-item>
+            </el-descriptions>
 
-        <NodeTrendCharts
-          :selected-node="selectedNode"
-          :metrics-data="metricsData"
-          :metrics-loading="metricsLoading"
-          :metrics-minutes="metricsMinutes"
-          :aggregates-data="aggregatesData"
-          :aggregates-loading="aggregatesLoading"
-          :trend-range-key="trendRangeKey"
-          @refresh-metrics="selectedNode && loadNodeMetrics(selectedNode)"
-          @range-change="handleTrendRangeChange"
-        />
+            <NodeMaintenancePanel
+              ref="maintenancePanelRef"
+              :instance-id="currentInstance.id"
+              @changed="emit('changed')"
+            />
+          </el-tab-pane>
+        </el-tabs>
       </template>
       <el-empty v-else description="实例不存在或加载失败" />
     </div>
@@ -409,16 +444,57 @@ defineExpose({ open, reload })
 
 <style scoped>
 .drawer-body {
-  min-height: 200px;
+  min-height: 220px;
 }
 
-.section-head {
+.drawer-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--app-border);
+  background-color: var(--app-surface-subtle);
+  margin-bottom: 14px;
+}
+
+.drawer-summary-tags {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  margin: 16px 0 8px;
-  font-weight: 600;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.drawer-summary-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.drawer-summary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drawer-tabs :deep(.el-tabs__header) {
+  margin-bottom: 14px;
+}
+
+.node-selector-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.text-danger {
+  color: #dc2626;
+  font-weight: 500;
 }
 
 .commit-full {

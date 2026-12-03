@@ -11,7 +11,7 @@ export function resolveHomePath(): string {
   const auth = useAuthStore()
   const tenant = useTenantStore()
 
-  if (auth.isPlatformMode) return '/platform/tenants'
+  if (auth.isPlatformMode) return '/platform/overview'
 
   if (tenant.isReady) {
     const candidates: Array<[string, string]> = [

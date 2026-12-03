@@ -7,6 +7,7 @@ import { channelsApi } from '@/api/channels'
 import { useTableQuery } from '@/composables/useTableQuery'
 import { useTenantTask } from '@/composables/useTenantTask'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import { formatDateTime, formatMoney, stringOrUndefined, textOrDash } from '@/utils/format'
 import { ORDER_STATUS_OPTIONS, orderStatusLabel, orderStatusType } from '@/utils/orderStatus'
@@ -92,13 +93,21 @@ onMounted(loadStores)
 </script>
 
 <template>
+  <PageHeader title="订单管理" subtitle="查看全平台同步订单、异常单据与履约金额；点击任意行进入订单详情。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="reload()">刷新</el-button>
+      <el-button v-if="canSync" type="primary" @click="openSync">手动同步</el-button>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
     <div class="filter-bar">
-      <el-select v-model="query.status" placeholder="订单状态" clearable filterable allow-create style="width: 170px" @change="search()">
-        <el-option v-for="status in statusOptions" :key="status.value" :label="status.label" :value="status.value" />
-      </el-select>
-      <el-select v-model="query.store_id" placeholder="店铺" clearable style="width: 180px" @change="search()">
+      <el-input v-model="query.q" placeholder="搜索平台订单号 / 买家" clearable style="width: 220px" @keyup.enter="search()" />
+      <el-select v-model="query.store_id" placeholder="全部店铺" clearable style="width: 180px" @change="search()">
         <el-option v-for="store in stores" :key="store.id" :label="store.name" :value="store.id" />
+      </el-select>
+      <el-select v-model="query.status" placeholder="订单状态" clearable filterable allow-create style="width: 165px" @change="search()">
+        <el-option v-for="status in statusOptions" :key="status.value" :label="status.label" :value="status.value" />
       </el-select>
       <el-date-picker
         v-model="dateRange"
@@ -107,49 +116,58 @@ onMounted(loadStores)
         range-separator="至"
         start-placeholder="下单开始"
         end-placeholder="下单结束"
-        style="width: 260px"
+        style="width: 245px"
         @change="search()"
       />
-      <el-input v-model="query.q" placeholder="平台订单号/买家" clearable style="width: 200px" @keyup.enter="search()" />
       <el-button type="primary" :icon="Search" @click="search()">查询</el-button>
-      <el-button :icon="Refresh" @click="reload()">刷新</el-button>
-      <div style="flex: 1" />
-      <el-button v-if="canSync" type="primary" @click="openSync">手动同步</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" border size="small" row-key="id">
+    <el-table
+      v-loading="loading"
+      :data="rows"
+      border
+      row-key="id"
+      class="clickable-table"
+      @row-click="(row: Order) => openDetail(row)"
+    >
+      <el-table-column label="平台订单号" min-width="200">
+        <template #default="{ row }">
+          <span class="mono" style="font-weight: 500">{{ row.external_order_no }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="店铺" width="150" show-overflow-tooltip>
         <template #default="{ row }">{{ textOrDash(row.store_name) }}</template>
       </el-table-column>
-      <el-table-column label="平台订单号" min-width="190">
-        <template #default="{ row }"><span class="mono">{{ row.external_order_no }}</span></template>
-      </el-table-column>
-      <el-table-column label="状态" width="130">
+      <el-table-column label="状态" width="175">
         <template #default="{ row }">
           <el-tag :type="orderStatusType(row.status)" size="small">
             {{ orderStatusLabel(row.status) }}
           </el-tag>
           <el-tag v-if="row.abnormal_reason" size="small" type="danger" style="margin-left: 4px">异常</el-tag>
+          <div v-if="row.platform_status" class="text-muted" style="font-size: 11px; margin-top: 2px">
+            {{ row.platform_status }}
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="平台状态" width="150">
-        <template #default="{ row }">{{ textOrDash(row.platform_status) }}</template>
-      </el-table-column>
-      <el-table-column label="金额" width="130" align="right">
-        <template #default="{ row }">{{ formatMoney(row.total_amount, row.currency) }}</template>
+      <el-table-column label="金额" width="135" align="right">
+        <template #default="{ row }">
+          <span class="num" style="font-weight: 600">{{ formatMoney(row.total_amount, row.currency) }}</span>
+        </template>
       </el-table-column>
       <el-table-column label="买家" width="130" show-overflow-tooltip>
         <template #default="{ row }">{{ textOrDash(row.buyer_name) }}</template>
       </el-table-column>
       <el-table-column label="下单时间" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.placed_at) }}</template>
+        <template #default="{ row }">
+          <span class="num">{{ formatDateTime(row.placed_at) }}</span>
+        </template>
       </el-table-column>
       <el-table-column label="异常原因" min-width="160" show-overflow-tooltip>
         <template #default="{ row }">{{ textOrDash(row.abnormal_reason) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column label="操作" width="80" fixed="right">
         <template #default="{ row }">
-          <el-button text type="primary" size="small" @click="openDetail(row as Order)">详情</el-button>
+          <el-button text type="primary" size="small" @click.stop="openDetail(row as Order)">详情</el-button>
         </template>
       </el-table-column>
     </el-table>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
 import { salesApi } from '@/api/sales'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import IdCopy from '@/components/IdCopy.vue'
 import JsonBlock from '@/components/JsonBlock.vue'
@@ -12,7 +12,6 @@ import { orderStatusLabel, orderStatusType } from '@/utils/orderStatus'
 import type { OrderDetail } from '@/types'
 
 const route = useRoute()
-const router = useRouter()
 const tenant = useTenantStore()
 
 const orderId = String(route.params.orderId ?? '')
@@ -101,19 +100,20 @@ onMounted(async () => {
   }
 })
 
-function back(): void {
-  void router.push('/orders')
-}
 </script>
 
 <template>
+  <PageHeader
+    :title="detail ? `订单 ${detail.external_order_no}` : '订单详情'"
+    subtitle="查看收货信息、金额拆解、商品明细与库存预占流水。"
+    back-to="/orders"
+  >
+    <template #badge>
+      <el-tag v-if="detail" :type="orderStatusType(detail.status)" size="small">{{ orderStatusLabel(detail.status) }}</el-tag>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
-    <div class="table-toolbar">
-      <div class="toolbar-actions">
-        <el-button :icon="ArrowLeft" @click="back">返回列表</el-button>
-      </div>
-      <el-tag v-if="detail" size="small" type="info">订单 {{ detail.external_order_no }}</el-tag>
-    </div>
 
     <el-skeleton v-if="loading" :rows="6" animated />
     <el-empty v-else-if="!detail" description="订单不存在或不可见" />

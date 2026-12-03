@@ -2,11 +2,11 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { Refresh } from '@element-plus/icons-vue'
+import { Plus, Refresh } from '@element-plus/icons-vue'
 import { channelsApi } from '@/api/channels'
 import { useTenantStore } from '@/stores/tenant'
+import PageHeader from '@/components/common/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
-import IdCopy from '@/components/IdCopy.vue'
 import { formatDateTime, textOrDash } from '@/utils/format'
 import type { AuthorizeResult, Store } from '@/types'
 
@@ -216,6 +216,13 @@ onMounted(async () => {
 </script>
 
 <template>
+  <PageHeader title="店铺连接" subtitle="连接 TikTok Shop 与 Shopee 店铺，管理 OAuth 授权状态与平台 Webhook 推送。">
+    <template #actions>
+      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <el-button v-if="canConnect" type="primary" :icon="Plus" @click="openCreate">新建店铺</el-button>
+    </template>
+  </PageHeader>
+
   <el-card shadow="never" class="page-card">
     <el-alert
       v-if="oauthMessage"
@@ -225,57 +232,50 @@ onMounted(async () => {
       show-icon
       class="oauth-result-alert"
     />
-    <div class="table-toolbar">
-      <div class="toolbar-actions">
-        <el-button :icon="Refresh" @click="load">刷新</el-button>
-      </div>
-      <el-button v-if="canConnect" type="primary" @click="openCreate">新建店铺</el-button>
-    </div>
 
-    <el-table v-loading="loading" :data="stores" border size="small" row-key="id">
-      <el-table-column label="ID" width="100">
-        <template #default="{ row }"><IdCopy :id="row.id" /></template>
-      </el-table-column>
-      <el-table-column prop="name" label="显示名称" min-width="160" />
-      <el-table-column label="平台店铺名称" min-width="180">
-        <template #default="{ row }">{{ textOrDash(row.external_name) }}</template>
-      </el-table-column>
-      <el-table-column label="区域" width="90">
-        <template #default="{ row }">{{ textOrDash(row.region) }}</template>
-      </el-table-column>
-      <el-table-column label="店铺编码" width="130">
-        <template #default="{ row }"><span class="mono">{{ textOrDash(row.store_code) }}</span></template>
-      </el-table-column>
-      <el-table-column label="渠道" width="110">
-        <template #default="{ row }">{{ channelLabel(row.channel) }}</template>
-      </el-table-column>
-      <el-table-column label="平台店铺 ID" width="160">
+    <el-table v-loading="loading" :data="stores" border row-key="id">
+      <el-table-column label="店铺" min-width="200">
         <template #default="{ row }">
-          <span class="mono">{{ textOrDash(platformStoreId(row as Store)) }}</span>
+          <div style="font-weight: 600">{{ row.name }}</div>
+          <div class="text-muted mono" style="font-size: 12px">{{ textOrDash(row.store_code) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="110">
-        <template #default="{ row }"><StatusTag :status="row.status" /></template>
+      <el-table-column label="平台店铺 / ID" min-width="210">
+        <template #default="{ row }">
+          <div>{{ textOrDash(row.external_name) }}</div>
+          <div class="text-muted mono" style="font-size: 12px">{{ textOrDash(platformStoreId(row as Store)) }}</div>
+        </template>
       </el-table-column>
-      <el-table-column label="凭据状态" width="120">
-        <template #default="{ row }"><StatusTag :status="credentialStatus(row as Store)" /></template>
+      <el-table-column label="渠道与区域" width="140">
+        <template #default="{ row }">
+          <span>{{ channelLabel(row.channel) }}</span>
+          <span v-if="row.region" class="text-muted"> · {{ row.region }}</span>
+        </template>
       </el-table-column>
-      <el-table-column label="Webhook（平台配置）" width="170">
+      <el-table-column label="连接与凭据状态" width="190">
+        <template #default="{ row }">
+          <el-space :size="6" wrap>
+            <StatusTag :status="row.status" />
+            <StatusTag :status="credentialStatus(row as Store)" />
+          </el-space>
+        </template>
+      </el-table-column>
+      <el-table-column label="Webhook" width="170">
         <template #default="{ row }">
           <el-tag v-if="row.webhook_enabled" size="small" type="success">平台已启用</el-tag>
           <el-tag v-else size="small" type="info">未配置</el-tag>
-          <div v-if="row.webhook_last_event_at" class="text-muted" style="font-size: 11px">
+          <div v-if="row.webhook_last_event_at" class="text-muted num" style="font-size: 11px; margin-top: 2px">
             {{ formatDateTime(row.webhook_last_event_at) }}
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="授权时间" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.authorized_at) }}</template>
+      <el-table-column label="授权与最近同步" width="185">
+        <template #default="{ row }">
+          <div class="num" style="font-size: 12px">同步：{{ formatDateTime(row.last_synced_at) }}</div>
+          <div class="text-muted num" style="font-size: 11px">授权：{{ formatDateTime(row.authorized_at) }}</div>
+        </template>
       </el-table-column>
-      <el-table-column label="最近同步" width="170">
-        <template #default="{ row }">{{ formatDateTime(row.last_synced_at) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="220" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <template v-if="canConnect">
             <el-button
@@ -286,9 +286,18 @@ onMounted(async () => {
               :loading="authLoadingStoreId === String(row.id)"
               @click="openAuthorizationLink(row as Store)"
             >
-              复制授权链接
+              授权链接
             </el-button>
-            <el-button v-permission="'store.connect'" link type="warning" @click="revokeAuthLink(row as Store)">撤销链接</el-button>
+            <el-button
+              v-if="row.status === 'pending_authorization' || row.status === 'reauth_required'"
+              v-permission="'store.connect'"
+              link
+              type="warning"
+              size="small"
+              @click="revokeAuthLink(row as Store)"
+            >
+              撤销链接
+            </el-button>
             <el-button
               v-if="row.status === 'connected'"
               text
@@ -297,7 +306,7 @@ onMounted(async () => {
               :loading="disconnectLoadingId === String(row.id)"
               @click="disconnect(row as Store)"
             >
-              断开
+              断开连接
             </el-button>
           </template>
         </template>

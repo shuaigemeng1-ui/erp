@@ -103,3 +103,47 @@ export function upgradeStatusText(status?: string | null): string {
 export function isFullCommit(commitSha?: string | null): boolean {
   return /^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test((commitSha ?? '').trim())
 }
+
+const ALERT_TYPE_LABELS: Record<string, string> = {
+  cpu_high: 'CPU 过高',
+  memory_high: '内存过高',
+  disk_high: '磁盘过高',
+  agent_offline: 'Agent 离线',
+  public_unreachable: '公网不可达',
+  api_unreachable: 'API 不可达',
+  cert_expiring: '证书即将过期',
+  backup_overdue: '备份超期',
+  webhook_e2e_p95_high: 'Webhook 端到端 P95 过高',
+  webhook_pending_stale: 'Webhook 待刷新积压',
+  webhook_refresh_dead: 'Webhook 刷新 dead',
+  webhook_unroutable: 'Webhook unroutable',
+  webhook_redis_publish_failed: 'Webhook Redis 发布失败',
+}
+
+export function alertSeverityType(severity?: string | null): TagType {
+  return severity === 'critical' ? 'danger' : 'warning'
+}
+
+export function alertSeverityText(severity?: string | null): string {
+  if (severity === 'critical') return '严重'
+  if (severity === 'warning') return '警告'
+  return textOrDash(severity)
+}
+
+export function alertStatusType(status?: string | null): TagType {
+  if (status === 'resolved') return 'success'
+  if (status === 'acknowledged') return 'warning'
+  return 'danger'
+}
+
+export function alertStatusText(status?: string | null): string {
+  if (status === 'open') return '未恢复'
+  if (status === 'acknowledged') return '已确认'
+  if (status === 'resolved') return '已恢复'
+  return textOrDash(status)
+}
+
+export function alertTypeText(alertType?: string | null): string {
+  if (!alertType) return '-'
+  return ALERT_TYPE_LABELS[alertType] ?? alertType
+}

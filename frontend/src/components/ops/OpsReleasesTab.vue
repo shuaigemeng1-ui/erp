@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { opsApi, type OpsRelease } from '@/api/ops'
-import IdCopy from '@/components/IdCopy.vue'
 import type { TagType } from '@/composables/useMonitoringOverview'
 import OpsReleaseFormDialog from './OpsReleaseFormDialog.vue'
 import { formatDateTime, textOrDash } from '@/utils/format'
@@ -103,60 +102,47 @@ onMounted(() => {
       </div>
     </div>
 
-    <el-table v-loading="releaseLoading" :data="releases" border size="small" row-key="id">
-      <el-table-column label="ID" width="100">
-        <template #default="{ row }"><IdCopy :id="row.id" /></template>
-      </el-table-column>
-      <el-table-column label="版本号" width="130">
+    <el-table v-loading="releaseLoading" :data="releases" size="small" row-key="id">
+      <el-table-column label="版本号" min-width="165">
         <template #default="{ row }">
-          <span class="mono">{{ textOrDash(row.version) }}</span>
+          <div class="cell-title mono">{{ textOrDash(row.version) }}</div>
+          <div class="text-sub mono" :title="commitShaText(row.commit_sha)">
+            {{ row.commit_sha ? `${commitShaText(row.commit_sha).slice(0, 12)}` : '-' }}
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="发布状态" width="95">
+      <el-table-column label="发布与构建状态" width="150">
         <template #default="{ row }">
-          <el-tag :type="releaseStatusType(row.status)" size="small" disable-transitions>
-            {{ releaseStatusText(row.status) }}
-          </el-tag>
+          <div class="tag-pair">
+            <el-tag :type="releaseStatusType(row.status)" size="small" disable-transitions>
+              {{ releaseStatusText(row.status) }}
+            </el-tag>
+            <el-tag
+              v-if="row.build_status"
+              :type="buildStatusType(row.build_status)"
+              size="small"
+              disable-transitions
+            >
+              {{ buildStatusText(row.build_status) }}
+            </el-tag>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="构建状态" width="100">
-        <template #default="{ row }">
-          <el-tag
-            v-if="row.build_status"
-            :type="buildStatusType(row.build_status)"
-            size="small"
-            disable-transitions
-          >
-            {{ buildStatusText(row.build_status) }}
-          </el-tag>
-          <span v-else class="text-muted">-</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="完整 commit" min-width="300">
-        <template #default="{ row }">
-          <span class="commit-full mono">{{ commitShaText(row.commit_sha) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="构建配置摘要" min-width="200" show-overflow-tooltip>
-        <template #default="{ row }">{{ textOrDash(row.build_config_summary) }}</template>
-      </el-table-column>
-      <el-table-column label="最低 Agent 协议" width="125">
-        <template #default="{ row }">{{ minAgentProtocolText(row.min_agent_protocol) }}</template>
-      </el-table-column>
-      <el-table-column label="DB 目标版本" min-width="190">
+      <el-table-column label="目标 DB 版本" min-width="175">
         <template #default="{ row }">
           <div class="version-line">
-            <span class="text-muted">中心库</span>
+            <span class="text-muted">中心</span>
             <span class="mono">{{ textOrDash(row.center_db_version) }}</span>
           </div>
           <div class="version-line">
-            <span class="text-muted">租户库</span>
+            <span class="text-muted">租户</span>
             <span class="mono">{{ textOrDash(row.tenant_db_version) }}</span>
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="回退兼容" width="115">
+      <el-table-column label="协议 / 兼容" width="135">
         <template #default="{ row }">
+          <div class="text-sub">最低协议 {{ minAgentProtocolText(row.min_agent_protocol) }}</div>
           <el-tag
             v-if="typeof row.rollback_compatible === 'boolean'"
             :type="rollbackType(row.rollback_compatible)"
@@ -165,22 +151,18 @@ onMounted(() => {
           >
             {{ rollbackText(row.rollback_compatible) }}
           </el-tag>
-          <span v-else class="text-muted">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="镜像" min-width="230" show-overflow-tooltip>
+      <el-table-column label="镜像与说明" min-width="230" show-overflow-tooltip>
         <template #default="{ row }">
           <div class="mono">{{ textOrDash(row.image_tag) }}</div>
-          <div class="version-line text-muted mono">{{ textOrDash(row.image_digest) }}</div>
+          <div class="text-sub">{{ textOrDash(row.notes || row.build_config_summary) }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="发布说明" min-width="180" show-overflow-tooltip>
-        <template #default="{ row }">{{ textOrDash(row.notes) }}</template>
-      </el-table-column>
-      <el-table-column label="创建时间" width="170">
+      <el-table-column label="创建时间" width="165">
         <template #default="{ row }">{{ formatDateTime(row.created_at) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column label="操作" width="85" fixed="right">
         <template #default="{ row }">
           <el-button
             v-if="releaseNeedsBackfill(row as OpsRelease)"
@@ -195,7 +177,7 @@ onMounted(() => {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty description="暂无发布版本，请先登记版本" :image-size="72" />
+        <el-empty description="暂无发布版本，点击右上角「新建版本」登记" :image-size="72" />
       </template>
     </el-table>
   </el-card>
@@ -211,6 +193,12 @@ onMounted(() => {
 
 .section-title .text-muted {
   font-weight: 400;
+}
+
+.tag-pair {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .version-line {

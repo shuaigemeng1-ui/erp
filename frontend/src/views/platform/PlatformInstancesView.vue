@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { opsApi, type OpsRelease } from '@/api/ops'
 import { useTableQuery } from '@/composables/useTableQuery'
+import PageHeader from '@/components/common/PageHeader.vue'
 import InstanceTable from '@/components/ops/InstanceTable.vue'
 import AlertPanel from '@/components/ops/AlertPanel.vue'
 import NodeMonitorDrawer from '@/components/ops/NodeMonitorDrawer.vue'
@@ -10,7 +12,28 @@ import SshTerminalModal from '@/components/ops/SshTerminalModal.vue'
 import { stringOrUndefined } from '@/utils/format'
 import type { OpsAlert, OpsInstance, OpsServerNode } from '@/types/ops'
 
-const activePageTab = ref<'servers' | 'alerts'>('servers')
+const route = useRoute()
+const router = useRouter()
+
+function tabFromQuery(): 'servers' | 'alerts' {
+  return route.query.tab === 'alerts' ? 'alerts' : 'servers'
+}
+
+const activePageTab = ref<'servers' | 'alerts'>(tabFromQuery())
+
+watch(activePageTab, (tab) => {
+  if (tab === 'servers' && !route.query.tab) return
+  if (route.query.tab === tab) return
+  void router.replace({ query: { ...route.query, tab } })
+})
+
+watch(
+  () => route.query.tab,
+  () => {
+    const next = tabFromQuery()
+    if (next !== activePageTab.value) activePageTab.value = next
+  },
+)
 
 const instanceTableRef = ref<InstanceType<typeof InstanceTable>>()
 const monitorDrawerRef = ref<InstanceType<typeof NodeMonitorDrawer>>()
@@ -82,6 +105,10 @@ const {
   { pageSize: 10 },
 )
 
+const openAlertCount = computed(() =>
+  instanceRows.value.reduce((sum, item) => sum + Number(item.open_alert_count ?? 0), 0),
+)
+
 /* ------------------------------ 交互协调 ------------------------------ */
 function handleCreateInstance(): void {
   instanceTableRef.value?.openCreate()
@@ -115,19 +142,18 @@ onMounted(() => {
 
 <template>
   <div class="ops-page">
-    <div class="ops-head">
-      <div>
-        <h2>服务器与实例</h2>
-        <p>统一查看租户实例、服务器节点、公网探测、实时指标与未恢复告警。</p>
-      </div>
-      <div class="ops-actions">
+    <PageHeader
+      title="实例与服务器"
+      subtitle="管理租户部署实例、接入服务器节点、连接交互 SSH 终端并处理主机告警。"
+    >
+      <template #actions>
         <el-button :icon="Refresh" :loading="instanceLoading" @click="refreshPage">刷新</el-button>
         <el-button type="primary" :icon="Plus" @click="handleCreateInstance">新建实例</el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <el-tabs v-model="activePageTab" class="page-tabs">
-      <el-tab-pane label="服务器" name="servers">
+      <el-tab-pane label="实例列表" name="servers">
         <InstanceTable
           ref="instanceTableRef"
           :rows="instanceRows"
@@ -146,7 +172,21 @@ onMounted(() => {
         />
       </el-tab-pane>
 
-      <el-tab-pane label="告警中心" name="alerts">
+      <el-tab-pane name="alerts">
+        <template #label>
+          <span class="tab-label-with-badge">
+            告警中心
+            <el-tag
+              v-if="openAlertCount > 0"
+              type="danger"
+              size="small"
+              round
+              disable-transitions
+            >
+              {{ openAlertCount }}
+            </el-tag>
+          </span>
+        </template>
         <AlertPanel
           v-model:status-filter="alertStatusFilter"
           :rows="alertRows"
@@ -180,35 +220,13 @@ onMounted(() => {
   min-width: 0;
 }
 
-.ops-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
+.page-tabs :deep(.el-tabs__header) {
+  margin-bottom: 14px;
 }
 
-.ops-head h2 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1.4;
-}
-
-.ops-head p {
-  margin: 4px 0 0;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-
-.ops-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-@media (max-width: 900px) {
-  .ops-head {
-    flex-direction: column;
-  }
+.tab-label-with-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>

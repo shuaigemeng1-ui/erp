@@ -4,7 +4,6 @@ import {
   DataBoard,
   DataLine,
   Document,
-  Finished,
   Goods,
   Key,
   Link,
@@ -51,10 +50,9 @@ export const tenantMenuGroups: MenuGroup[] = [
     ],
   },
   {
-    title: '客服管理',
+    title: '售后服务',
     items: [
-      { path: '/service/tiktok-returns', title: 'TikTok 退款退货', icon: Service, permission: 'after_sales.read' },
-      { path: '/service/after-sales', title: '售后处理', icon: Finished, permission: 'after_sales.read' },
+      { path: '/after-sales', title: '售后管理', icon: Service, permission: 'after_sales.read' },
     ],
   },
   {

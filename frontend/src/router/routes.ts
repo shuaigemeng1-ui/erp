@@ -106,16 +106,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { tenant: true, permission: 'task.read', title: '同步任务', group: '店铺与订单' },
       },
       {
+        path: 'after-sales',
+        name: 'after-sales',
+        component: () => import('@/views/tenant/AfterSalesView.vue'),
+        meta: { tenant: true, permission: 'after_sales.read', title: '售后管理', group: '售后服务' },
+      },
+      {
         path: 'service/tiktok-returns',
-        name: 'tiktok-returns',
-        component: () => import('@/views/tenant/TikTokReturnsView.vue'),
-        meta: { tenant: true, permission: 'after_sales.read', title: 'TikTok 退款退货', group: '客服管理' },
+        redirect: { path: '/after-sales', query: { tab: 'tiktok-returns' } },
       },
       {
         path: 'service/after-sales',
-        name: 'after-sales',
-        component: () => import('@/views/tenant/AfterSalesView.vue'),
-        meta: { tenant: true, permission: 'after_sales.read', title: '售后处理', group: '客服管理' },
+        redirect: { path: '/after-sales', query: { tab: 'after-sales' } },
       },
       {
         path: 'members',

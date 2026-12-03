@@ -936,3 +936,188 @@ class TestOrderClosure:
             session.execute(select(func.count()).select_from(OutboxEvent)).scalar_one() == 1
         )
 
+
+def test_modular_order_section_loaders(session, monkeypatch) -> None:
+    """分模块加载器返回独立结构并正确校验店铺范围权限。"""
+    from app.core.access import EffectivePermissions, ScopeGrant
+    from app.modules.channels import repository as channels_repo
+    from app.modules.sales import order_sections
+    from app.modules.sales.models_tenant import (
+        Order,
+        OrderItem,
+        OrderStatusHistory,
+        OrderStockEffect,
+        PlatformOrderRaw,
+    )
+
+    raw_payload = {
+        "id": "TK-ORDER-43",
+        "commerce_platform": "TIKTOK_SHOP",
+        "order_type": "NORMAL",
+        "fulfillment_type": "FULFILLMENT_BY_SELLER",
+        "delivery_type": "HOME_DELIVERY",
+        "delivery_option_name": "Standard Shipping",
+        "shipping_provider": "Evri",
+        "tracking_number": "EVRI998877",
+        "payment_method_name": "Visa",
+        "is_cod": False,
+        "paid_time": 1733190000,
+        "rts_sla_time": 1733276400,
+        "buyer_email": "buyer@example.com",
+        "buyer_message": "Leave at porch",
+        "packages": [{"id": "PKG-001"}],
+        "recipient_address": {
+            "name": "Alice",
+            "phone_number": "+441234567890",
+            "full_address": "10 Downing St, London SW1A 2AA",
+            "address_line1": "10 Downing St",
+            "post_town": "London",
+            "region_code": "GB",
+            "postal_code": "SW1A 2AA",
+        },
+        "payment": {
+            "currency": "GBP",
+            "original_total_product_price": "7.00",
+            "sub_total": "5.94",
+            "shipping_fee": "0.00",
+            "seller_discount": "1.06",
+            "total_amount": "5.94",
+        },
+        "line_items": [
+            {
+                "product_id": "173001",
+                "sku_id": "99001",
+                "seller_sku": "WFSD032_5",
+                "product_name": "Festival Wreath",
+                "sku_name": "Red / 40cm",
+                "sku_image": "https://img.example.com/wreath.jpg",
+                "original_price": "7.00",
+                "package_id": "PKG-001",
+                "tracking_number": "EVRI998877",
+                "shipping_provider_name": "Evri",
+            }
+        ],
+    }
+    raw = PlatformOrderRaw(
+        tenant_id=1,
+        channel="tiktok",
+        store_id=2,
+        external_order_no="TK-ORDER-43",
+        payload=raw_payload,
+    )
+    session.add(raw)
+    session.flush()
+
+    order = Order(
+        tenant_id=1,
+        store_id=2,
+        channel="tiktok",
+        external_order_no="TK-ORDER-43",
+        status="paid",
+        platform_status="AWAITING_COLLECTION",
+        currency="GBP",
+        total_amount=Decimal("5.94"),
+        buyer_name="Alice",
+        raw_id=raw.id,
+        abnormal_reason="1 条明细未映射 SKU（WFSD032_5），未扣减库存",
+    )
+    session.add(order)
+    session.flush()
+
+    item = OrderItem(
+        tenant_id=1,
+        order_id=order.id,
+        external_item_id="173001",
+        external_sku_id="WFSD032_5",
+        platform_sku_id="99001",
+        sku_id=None,
+        item_name="Festival Wreath",
+        quantity=1,
+        unit_price=Decimal("5.94"),
+        discount_amount=Decimal("1.06"),
+        item_status="AWAITING_COLLECTION",
+        mapping_status="missing",
+    )
+    session.add(item)
+    session.flush()
+
+    session.add(
+        OrderStatusHistory(
+            tenant_id=1,
+            order_id=order.id,
+            from_status="",
+            to_status="paid",
+            platform_status="AWAITING_COLLECTION",
+            source="webhook",
+        )
+    )
+    session.add(
+        OrderStockEffect(
+            tenant_id=1,
+            order_id=order.id,
+            order_item_id=item.id,
+            sku_id=501,
+            stock_place_id=9001,
+            applied_quantity=0,
+            target_quantity=1,
+            status="skipped",
+            last_task_id="task-123",
+        )
+    )
+    session.commit()
+
+    monkeypatch.setattr(channels_repo, "get_store_names_map", lambda db, t, ids: {2: "TKJS250UK"})
+    effective_ok = EffectivePermissions(
+        grants=(ScopeGrant(role_binding_id=1, role_id=1, permissions=frozenset({"order.read"}), scope_type="all"),)
+    )
+
+    summary = order_sections.load_order_summary(session, tenant_id=1, effective=effective_ok, order_id=order.id)
+    assert summary["store_name"] == "TKJS250UK"
+    assert summary["item_count"] == 1
+    assert summary["history_count"] == 1
+    assert summary["stock_effect_count"] == 1
+    assert summary["payment_method_name"] == "Visa"
+
+    items = order_sections.load_order_items_section(session, tenant_id=1, effective=effective_ok, order_id=order.id)
+    assert len(items) == 1
+    assert items[0]["sku_image"] == "https://img.example.com/wreath.jpg"
+    assert items[0]["sku_name"] == "Red / 40cm"
+    assert items[0]["tracking_number"] == "EVRI998877"
+
+    fulfillment = order_sections.load_order_fulfillment_section(
+        session, tenant_id=1, effective=effective_ok, order_id=order.id
+    )
+    assert fulfillment["recipient"]["postal_code"] == "SW1A 2AA"
+    assert fulfillment["shipping"]["tracking_number"] == "EVRI998877"
+    assert fulfillment["shipping"]["package_ids"] == ["PKG-001"]
+
+    payment = order_sections.load_order_payment_section(session, tenant_id=1, effective=effective_ok, order_id=order.id)
+    assert payment["currency"] == "GBP"
+    assert len(payment["breakdown"]) == 5
+
+    history = order_sections.load_order_history_section(session, tenant_id=1, effective=effective_ok, order_id=order.id)
+    assert len(history) == 1 and history[0]["source"] == "webhook"
+
+    effects = order_sections.load_order_stock_effects_section(
+        session, tenant_id=1, effective=effective_ok, order_id=order.id
+    )
+    assert len(effects) == 1 and effects[0]["last_task_id"] == "task-123"
+
+    raw_sec = order_sections.load_order_raw_section(session, tenant_id=1, effective=effective_ok, order_id=order.id)
+    assert raw_sec["payload"]["id"] == "TK-ORDER-43"
+
+    effective_denied = EffectivePermissions(
+        grants=(
+            ScopeGrant(
+                role_binding_id=2,
+                role_id=2,
+                permissions=frozenset({"order.read"}),
+                scope_type="stores",
+                scope_ids=frozenset({999}),
+            ),
+        )
+    )
+    with pytest.raises(AppError) as exc_info:
+        order_sections.load_order_summary(session, tenant_id=1, effective=effective_denied, order_id=order.id)
+    assert exc_info.value.code == ErrorCode.ORDER_NOT_FOUND
+

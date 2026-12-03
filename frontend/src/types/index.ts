@@ -100,9 +100,16 @@ export type {
 export type {
   Order,
   OrderDetail,
+  OrderFulfillment,
   OrderItem,
+  OrderItemDetail,
+  OrderPayment,
+  OrderPaymentLine,
+  OrderRawPayload,
   OrderStatusHistory,
   OrderStockEffect,
+  OrderStockEffectDetail,
+  OrderSummary,
 } from './sales'
 export type {
   AsyncTask,

@@ -21,14 +21,21 @@ from app.core.http import ApiEnvelope, IdStr, PagedEnvelope, PageParams, paged, 
 from app.core.permissions import Permission
 from app.modules.audit.idempotency import execute_idempotent, extract_idempotency_key
 from app.modules.channels import repository as channels_repo
+from app.modules.sales import order_sections
 from app.modules.sales import service as sales_service
 from app.modules.sales.models_tenant import PlatformOrderRaw
 from app.modules.sales.schemas import (
     OrderDetailOut,
+    OrderFulfillmentOut,
+    OrderItemDetailOut,
     OrderItemOut,
     OrderOut,
+    OrderPaymentOut,
+    OrderRawOut,
     OrderStatusHistoryOut,
+    OrderStockEffectDetailOut,
     OrderStockEffectOut,
+    OrderSummaryOut,
     OrderSyncRequest,
 )
 
@@ -106,6 +113,111 @@ def get_order(
         raw=dict(raw_row.payload or {}) if raw_row is not None and isinstance(raw_row.payload, dict) else {},
     )
     return success(payload)
+
+
+@router.get("/{order_id}/summary", summary="订单详情-概览信息", response_model=ApiEnvelope[OrderSummaryOut])
+def get_order_summary(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_summary(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
+
+
+@router.get("/{order_id}/items", summary="订单详情-商品明细", response_model=ApiEnvelope[list[OrderItemDetailOut]])
+def get_order_items(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_items_section(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
+
+
+@router.get("/{order_id}/fulfillment", summary="订单详情-物流与收货信息", response_model=ApiEnvelope[OrderFulfillmentOut])
+def get_order_fulfillment(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_fulfillment_section(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
+
+
+@router.get("/{order_id}/payment", summary="订单详情-金额与支付明细", response_model=ApiEnvelope[OrderPaymentOut])
+def get_order_payment(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_payment_section(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
+
+
+@router.get("/{order_id}/history", summary="订单详情-状态流转历史", response_model=ApiEnvelope[list[OrderStatusHistoryOut]])
+def get_order_history(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_history_section(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
+
+
+@router.get("/{order_id}/stock-effects", summary="订单详情-库存影响明细", response_model=ApiEnvelope[list[OrderStockEffectDetailOut]])
+def get_order_stock_effects(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_stock_effects_section(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
+
+
+@router.get("/{order_id}/raw", summary="订单详情-平台原始报文", response_model=ApiEnvelope[OrderRawOut])
+def get_order_raw(
+    tenant_ctx: TenantCtx,
+    db: TenantDb,
+    snapshot: AccessSnapshotDep,
+    order_id: int = Path(ge=1, description="订单ID"),
+    _permission: Any = _ORDER_READ,
+) -> dict[str, Any]:
+    return success(
+        order_sections.load_order_raw_section(
+            db, tenant_id=tenant_ctx.tenant_id, effective=snapshot.effective, order_id=order_id
+        )
+    )
 
 
 @router.post("/sync", status_code=202, summary="手动同步订单（异步）", response_model=ApiEnvelope[OrderSyncAcceptedOut])

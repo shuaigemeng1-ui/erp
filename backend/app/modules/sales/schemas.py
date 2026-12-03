@@ -145,6 +145,134 @@ class OrderDetailOut(OrderOut):
     history: list[OrderStatusHistoryOut] = Field(default_factory=list)
     stock_effects: list[OrderStockEffectOut] = Field(default_factory=list)
 
+
+class OrderSummaryOut(OrderOut):
+    """订单详情模块1：概览信息、关键履约 SLA 与分模块计数。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    commerce_platform: str = ""
+    order_type: str = ""
+    fulfillment_type: str = ""
+    delivery_type: str = ""
+    payment_method_name: str = ""
+    is_cod: bool | None = None
+    is_sample_order: bool | None = None
+    is_on_hold_order: bool | None = None
+    buyer_message: str = ""
+    paid_at: datetime | None = None
+    rts_at: datetime | None = None
+    rts_sla_at: datetime | None = None
+    tts_sla_at: datetime | None = None
+    collection_due_at: datetime | None = None
+    delivery_sla_at: datetime | None = None
+    cancel_sla_at: datetime | None = None
+    item_count: int = 0
+    history_count: int = 0
+    stock_effect_count: int = 0
+
+
+class OrderItemDetailOut(OrderItemOut):
+    """订单详情模块2：富化后的商品明细行（含规格图片、本地 SKU、包裹单号）。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    platform_sku_id: str = ""
+    sku_code: str = ""
+    product_name: str = ""
+    sku_name: str = ""
+    seller_sku: str = ""
+    sku_image: str = ""
+    original_price: Decimal | None = None
+    package_id: str = ""
+    package_status: str = ""
+    tracking_number: str = ""
+    shipping_provider_name: str = ""
+    is_gift: bool = False
+
+
+class OrderBuyerInfoOut(BaseModel):
+    name: str = ""
+    email: str = ""
+    message: str = ""
+
+
+class OrderRecipientInfoOut(BaseModel):
+    name: str = ""
+    phone_number: str = ""
+    full_address: str = ""
+    address_lines: list[str] = Field(default_factory=list)
+    post_town: str = ""
+    region_code: str = ""
+    postal_code: str = ""
+    district_summary: str = ""
+
+
+class OrderShippingInfoOut(BaseModel):
+    fulfillment_type: str = ""
+    delivery_type: str = ""
+    delivery_option_name: str = ""
+    shipping_type: str = ""
+    shipping_provider: str = ""
+    tracking_number: str = ""
+    warehouse_id: str = ""
+    package_ids: list[str] = Field(default_factory=list)
+    paid_at: datetime | None = None
+    rts_at: datetime | None = None
+    rts_sla_at: datetime | None = None
+    tts_sla_at: datetime | None = None
+    collection_due_at: datetime | None = None
+    delivery_sla_at: datetime | None = None
+    cancel_sla_at: datetime | None = None
+
+
+class OrderFulfillmentOut(BaseModel):
+    """订单详情模块3：收货信息与物流履约。"""
+
+    buyer: OrderBuyerInfoOut
+    recipient: OrderRecipientInfoOut
+    shipping: OrderShippingInfoOut
+
+
+class OrderPaymentLineOut(BaseModel):
+    key: str
+    label: str
+    category: str = "other"
+    amount: Decimal | str
+
+
+class OrderPaymentOut(BaseModel):
+    """订单详情模块4：支付方式与金额拆解。"""
+
+    currency: str = ""
+    total_amount: Decimal = Decimal("0")
+    payment_method_name: str = ""
+    payment_card_type: str = ""
+    is_cod: bool | None = None
+    paid_at: datetime | None = None
+    breakdown: list[OrderPaymentLineOut] = Field(default_factory=list)
+
+
+class OrderStockEffectDetailOut(OrderStockEffectOut):
+    """订单详情模块6：库存影响详情（含 SKU 编码与库存地点名称）。"""
+
+    model_config = ConfigDict(extra="allow")
+
+    sku_code: str = ""
+    product_name: str = ""
+    stock_place_name: str = ""
+    last_task_id: str = ""
+
+
+class OrderRawOut(BaseModel):
+    """订单详情模块7：平台原始报文（按需加载）。"""
+
+    raw_id: IdStr | None = None
+    channel: str = ""
+    fetched_at: datetime | None = None
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
 class OrderSyncRequest(BaseModel):
     """手动同步订单请求：不传店铺表示同步当前用户有权限的全部店铺。"""
 

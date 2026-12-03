@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableInstance } from 'element-plus'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { catalogApi } from '@/api/catalog'
 import { isAbortError } from '@/api/http'
@@ -10,6 +10,98 @@ import type { CatalogOption, CatalogOptionKind, CatalogOptions, SupplierOption }
 
 type ResourceKind = 'supplier' | CatalogOptionKind
 type ResourceRow = CatalogOption & Partial<Pick<SupplierOption, 'code' | 'contact_name' | 'contact_details' | 'remark'>>
+
+interface CategoryTreeNode extends CatalogOption {
+  level: number
+  pathLabel: string
+  childCount: number
+  children: CategoryTreeNode[]
+}
+
+interface TreeSelectOption {
+  value: string
+  label: string
+  disabled?: boolean
+  children?: TreeSelectOption[]
+}
+
+const LEVEL_NAMES = ['', '一级', '二级', '三级', '四级', '五级']
+
+function levelLabel(level: number): string {
+  return LEVEL_NAMES[level] ?? `${level}级`
+}
+
+function buildCategoryTree(items: CatalogOption[], excludedIds?: Set<string>): CategoryTreeNode[] {
+  const nodeMap = new Map<string, CategoryTreeNode>()
+  for (const item of items) {
+    if (excludedIds?.has(item.id)) continue
+    nodeMap.set(item.id, {
+      ...item,
+      level: 1,
+      pathLabel: '',
+      childCount: 0,
+      children: [],
+    })
+  }
+
+  const roots: CategoryTreeNode[] = []
+  const createsCycle = (nodeId: string, parentId: string): boolean => {
+    const seen = new Set<string>([nodeId])
+    let cursor: string | null | undefined = parentId
+    while (cursor) {
+      if (seen.has(cursor)) return true
+      seen.add(cursor)
+      cursor = nodeMap.get(cursor)?.parent_id
+    }
+    return false
+  }
+
+  for (const node of nodeMap.values()) {
+    const pid = node.parent_id
+    if (pid && nodeMap.has(pid) && !createsCycle(node.id, pid)) {
+      nodeMap.get(pid)!.children.push(node)
+    } else {
+      roots.push(node)
+    }
+  }
+
+  const annotate = (nodes: CategoryTreeNode[], level: number, ancestors: string[]): void => {
+    for (const node of nodes) {
+      node.level = level
+      node.pathLabel = ancestors.join(' / ')
+      node.childCount = node.children.length
+      if (node.children.length) {
+        annotate(node.children, level + 1, [...ancestors, node.name])
+      }
+    }
+  }
+  annotate(roots, 1, [])
+  return roots
+}
+
+function filterCategoryTree(nodes: CategoryTreeNode[], keyword: string): CategoryTreeNode[] {
+  if (!keyword) return nodes
+  const matched: CategoryTreeNode[] = []
+  for (const node of nodes) {
+    const filteredChildren = filterCategoryTree(node.children, keyword)
+    if (node.name.toLocaleLowerCase().includes(keyword) || filteredChildren.length > 0) {
+      matched.push({
+        ...node,
+        children: filteredChildren,
+      })
+    }
+  }
+  return matched
+}
+
+function countTreeNodes(nodes: CategoryTreeNode[]): number {
+  let count = 0
+  for (const node of nodes) {
+    count += 1 + countTreeNodes(node.children)
+  }
+  return count
+}
+
 const tenant = useTenantStore()
 const sections: { value: ResourceKind; label: string }[] = [
   { value: 'supplier', label: '供应商' }, { value: 'brand', label: '品牌' },
@@ -30,8 +122,39 @@ const filteredRows = computed(() => {
   return rows.value.filter((item) => !keyword || [item.name, item.code, item.contact_name, item.contact_details].some((value) => value?.toLocaleLowerCase().includes(keyword)))
 })
 const pagedRows = computed(() => filteredRows.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-const categoryNames = computed(() => new Map(options.value.category.map((item) => [item.id, item.name])))
-watch([activeKind, query], () => { page.value = 1 })
+
+const fullCategoryTree = computed(() => buildCategoryTree(options.value.category))
+const filteredCategoryTree = computed(() =>
+  filterCategoryTree(fullCategoryTree.value, query.value.trim().toLocaleLowerCase()),
+)
+const categoryTotalCount = computed(() => countTreeNodes(filteredCategoryTree.value))
+const categoryHasChildren = computed(() =>
+  filteredCategoryTree.value.some((node) => node.children.length > 0),
+)
+
+const categoryTableRef = ref<TableInstance>()
+const allExpanded = ref(false)
+
+function toggleExpandAll(force?: boolean): void {
+  const next = force ?? !allExpanded.value
+  allExpanded.value = next
+  const walk = (nodes: CategoryTreeNode[]) => {
+    for (const node of nodes) {
+      if (node.children.length > 0) {
+        categoryTableRef.value?.toggleRowExpansion(node, next)
+        walk(node.children)
+      }
+    }
+  }
+  walk(filteredCategoryTree.value)
+}
+
+watch([activeKind, query], () => {
+  page.value = 1
+  if (activeKind.value === 'category' && query.value.trim()) {
+    void nextTick(() => toggleExpandAll(true))
+  }
+})
 watch(() => filteredRows.value.length, (count) => { page.value = Math.min(page.value, Math.max(1, Math.ceil(count / pageSize))) })
 
 let disposed = false
@@ -50,6 +173,9 @@ async function load(): Promise<void> {
     if (!current(tenantId, epoch) || version !== loadVersion) return
     options.value = data
     loadFailed.value = false
+    if (allExpanded.value && activeKind.value === 'category') {
+      void nextTick(() => toggleExpandAll(true))
+    }
   } catch (cause) {
     if (current(tenantId, epoch) && version === loadVersion && !isAbortError(cause)) loadFailed.value = true
   } finally {
@@ -69,17 +195,35 @@ const rules: FormRules = {
   code: [{ required: true, whitespace: true, message: '请输入供应商编号', trigger: 'blur' }],
   name: [{ required: true, whitespace: true, message: '请输入名称', trigger: 'blur' }],
 }
-const parentCandidates = computed(() => {
+
+const excludedCategoryIds = computed(() => {
   const excluded = new Set(editingId.value ? [editingId.value] : [])
   let changed = true
   while (changed) {
     changed = false
     for (const item of options.value.category) {
-      if (item.parent_id && excluded.has(item.parent_id) && !excluded.has(item.id)) { excluded.add(item.id); changed = true }
+      if (item.parent_id && excluded.has(item.parent_id) && !excluded.has(item.id)) {
+        excluded.add(item.id)
+        changed = true
+      }
     }
   }
-  return options.value.category.filter((item) => !excluded.has(item.id))
+  return excluded
 })
+
+function toSelectNodes(nodes: CategoryTreeNode[]): TreeSelectOption[] {
+  return nodes.map((node) => ({
+    value: node.id,
+    label: node.name,
+    disabled: node.status !== 'active',
+    ...(node.children.length ? { children: toSelectNodes(node.children) } : {}),
+  }))
+}
+
+const parentTreeOptions = computed<TreeSelectOption[]>(() =>
+  toSelectNodes(buildCategoryTree(options.value.category, excludedCategoryIds.value)),
+)
+
 function openEditor(row?: ResourceRow): void {
   editingId.value = row?.id ?? ''
   Object.assign(form, {
@@ -88,6 +232,21 @@ function openEditor(row?: ResourceRow): void {
   })
   dialogVisible.value = true
 }
+
+function openCreateChild(parentRow: CategoryTreeNode): void {
+  editingId.value = ''
+  Object.assign(form, {
+    kind: 'category' as ResourceKind,
+    code: '',
+    name: '',
+    contact_name: '',
+    contact_details: '',
+    remark: '',
+    parent_id: parentRow.id,
+  })
+  dialogVisible.value = true
+}
+
 async function save(): Promise<void> {
   if (!canManage.value || saving.value) return
   const valid = await formRef.value?.validate().catch(() => false)
@@ -115,6 +274,7 @@ async function save(): Promise<void> {
     if (current(tenantId, epoch)) saving.value = false
   }
 }
+
 async function toggleStatus(row: ResourceRow): Promise<void> {
   if (!canManage.value || togglingId.value) return
   const tenantId = tenant.requireTenantId()
@@ -140,7 +300,7 @@ async function toggleStatus(row: ResourceRow): Promise<void> {
 </script>
 
 <template>
-  <PageHeader title="商品资料" subtitle="维护供应商档案、品牌、类目层级、特性标签与包材基础资料。">
+  <PageHeader title="商品资料" subtitle="维护供应商档案、品牌、多级商品分类树、特性标签与包材基础资料。">
     <template #actions>
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       <el-button v-if="canManage" type="primary" :icon="Plus" :disabled="loading || !!togglingId" @click="openEditor()">新增{{ activeLabel }}</el-button>
@@ -151,29 +311,114 @@ async function toggleStatus(row: ResourceRow): Promise<void> {
     <el-tabs v-model="activeKind">
       <el-tab-pane v-for="section in sections" :key="section.value" :label="section.label" :name="section.value" />
     </el-tabs>
+
     <div class="settings-toolbar">
-      <el-input v-model="query" :prefix-icon="Search" clearable :placeholder="activeKind === 'supplier' ? '搜索编号、名称、联系人或联系方式' : '搜索名称'" class="settings-search" />
-      <span class="text-muted num" style="font-size: 13px; align-self: center">共 {{ filteredRows.length }} 项</span>
+      <div class="settings-search-group">
+        <el-input
+          v-model="query"
+          :prefix-icon="Search"
+          clearable
+          :placeholder="activeKind === 'supplier' ? '搜索编号、名称、联系人或联系方式' : activeKind === 'category' ? '搜索分类名称（自动定位子级）' : '搜索名称'"
+          class="settings-search"
+        />
+        <el-button
+          v-if="activeKind === 'category' && categoryHasChildren"
+          plain
+          @click="toggleExpandAll()"
+        >
+          {{ allExpanded ? '全部收起' : '全部展开' }}
+        </el-button>
+      </div>
+      <span class="text-muted num" style="font-size: 13px; align-self: center">
+        <template v-if="activeKind === 'category'">
+          共 {{ categoryTotalCount }} 个分类（{{ filteredCategoryTree.length }} 个一级）
+        </template>
+        <template v-else>
+          共 {{ filteredRows.length }} 项
+        </template>
+      </span>
     </div>
+
     <el-alert v-if="loadFailed" title="资料加载失败，请刷新重试" type="error" :closable="false" class="load-error" />
-    <el-table v-loading="loading" :data="pagedRows" row-key="id" empty-text="暂无资料">
-      <el-table-column v-if="activeKind === 'supplier'" prop="code" label="供应商编号" min-width="150" show-overflow-tooltip />
-      <el-table-column prop="name" :label="`${activeLabel}名称`" min-width="180" show-overflow-tooltip />
-      <template v-if="activeKind === 'supplier'">
-        <el-table-column prop="contact_name" label="联系人" min-width="120"><template #default="{ row }">{{ row.contact_name || '—' }}</template></el-table-column>
-        <el-table-column prop="contact_details" label="联系方式" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.contact_details || '—' }}</template></el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.remark || '—' }}</template></el-table-column>
-      </template>
-      <el-table-column v-if="activeKind === 'category'" label="上级分类" min-width="160"><template #default="{ row }">{{ categoryNames.get(row.parent_id) || '—' }}</template></el-table-column>
-      <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.status === 'active' ? 'success' : 'info'">{{ row.status === 'active' ? '启用' : '停用' }}</el-tag></template></el-table-column>
-      <el-table-column v-if="canManage" label="操作" width="150" fixed="right">
+
+    <!-- 分类：支持按多级树形依次展开 -->
+    <el-table
+      v-if="activeKind === 'category'"
+      ref="categoryTableRef"
+      v-loading="loading"
+      :data="filteredCategoryTree"
+      row-key="id"
+      :tree-props="{ children: 'children' }"
+      :indent="22"
+      empty-text="暂无分类"
+    >
+      <el-table-column label="分类名称" min-width="280">
         <template #default="{ row }">
+          <span class="category-name" :class="{ 'is-root': row.level === 1 }">{{ row.name }}</span>
+          <el-tag size="small" type="info" effect="plain" class="category-level-tag" disable-transitions>
+            {{ levelLabel(row.level) }}
+          </el-tag>
+          <span v-if="row.childCount > 0" class="text-muted num" style="font-size: 12px; margin-left: 6px">
+            {{ row.childCount }} 个子分类
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column label="所属路径" min-width="200" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span class="text-muted">{{ row.pathLabel || '一级分类' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" width="90">
+        <template #default="{ row }">
+          <el-tag :type="row.status === 'active' ? 'success' : 'info'" size="small">
+            {{ row.status === 'active' ? '启用' : '停用' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="canManage" label="操作" width="220" fixed="right">
+        <template #default="{ row }">
+          <el-button
+            link
+            type="primary"
+            :disabled="row.status !== 'active' || !!togglingId || loading"
+            @click="openCreateChild(row as CategoryTreeNode)"
+          >
+            + 子分类
+          </el-button>
           <el-button link type="primary" :disabled="!!togglingId || loading" @click="openEditor(row as ResourceRow)">编辑</el-button>
-          <el-button link :type="row.status === 'active' ? 'danger' : 'success'" :loading="togglingId === row.id" :disabled="!!togglingId || loading" @click="toggleStatus(row as ResourceRow)">{{ row.status === 'active' ? '停用' : '启用' }}</el-button>
+          <el-button
+            link
+            :type="row.status === 'active' ? 'danger' : 'success'"
+            :loading="togglingId === row.id"
+            :disabled="!!togglingId || loading"
+            @click="toggleStatus(row as ResourceRow)"
+          >
+            {{ row.status === 'active' ? '停用' : '启用' }}
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination v-if="filteredRows.length > pageSize" v-model:current-page="page" :page-size="pageSize" :total="filteredRows.length" layout="total, prev, pager, next" class="settings-pagination" />
+
+    <!-- 其它资料：平铺表格 -->
+    <template v-else>
+      <el-table v-loading="loading" :data="pagedRows" row-key="id" empty-text="暂无资料">
+        <el-table-column v-if="activeKind === 'supplier'" prop="code" label="供应商编号" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="name" :label="`${activeLabel}名称`" min-width="180" show-overflow-tooltip />
+        <template v-if="activeKind === 'supplier'">
+          <el-table-column prop="contact_name" label="联系人" min-width="120"><template #default="{ row }">{{ row.contact_name || '—' }}</template></el-table-column>
+          <el-table-column prop="contact_details" label="联系方式" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.contact_details || '—' }}</template></el-table-column>
+          <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ row.remark || '—' }}</template></el-table-column>
+        </template>
+        <el-table-column label="状态" width="90"><template #default="{ row }"><el-tag :type="row.status === 'active' ? 'success' : 'info'" size="small">{{ row.status === 'active' ? '启用' : '停用' }}</el-tag></template></el-table-column>
+        <el-table-column v-if="canManage" label="操作" width="150" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" :disabled="!!togglingId || loading" @click="openEditor(row as ResourceRow)">编辑</el-button>
+            <el-button link :type="row.status === 'active' ? 'danger' : 'success'" :loading="togglingId === row.id" :disabled="!!togglingId || loading" @click="toggleStatus(row as ResourceRow)">{{ row.status === 'active' ? '停用' : '启用' }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination v-if="filteredRows.length > pageSize" v-model:current-page="page" :page-size="pageSize" :total="filteredRows.length" layout="total, prev, pager, next" class="settings-pagination" />
+    </template>
   </el-card>
 
   <el-dialog v-model="dialogVisible" :title="`${editingId ? '编辑' : '新增'}${dialogLabel}`" width="520px" destroy-on-close :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving">
@@ -185,17 +430,31 @@ async function toggleStatus(row: ResourceRow): Promise<void> {
         <el-form-item label="联系方式"><el-input v-model="form.contact_details" maxlength="255" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="3" maxlength="2000" show-word-limit /></el-form-item>
       </template>
-      <el-form-item v-if="form.kind === 'category'" label="上级分类"><el-select v-model="form.parent_id" filterable clearable placeholder="无上级分类" class="full-width"><el-option v-for="item in parentCandidates" :key="item.id" :label="item.name" :value="item.id" :disabled="item.status !== 'active'" /></el-select></el-form-item>
+      <el-form-item v-if="form.kind === 'category'" label="上级分类">
+        <el-tree-select
+          v-model="form.parent_id"
+          :data="parentTreeOptions"
+          check-strictly
+          clearable
+          filterable
+          default-expand-all
+          placeholder="无上级分类（作为一级分类）"
+          class="full-width"
+        />
+      </el-form-item>
     </el-form>
     <template #footer><el-button :disabled="saving" @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="saving" @click="save">保存</el-button></template>
   </el-dialog>
 </template>
 
 <style scoped>
-.settings-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; margin:4px 0 16px; }
-.settings-search { width:360px; max-width:100%; }
-.settings-actions { display:flex; }
+.settings-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin:4px 0 16px; }
+.settings-search-group { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.settings-search { width:340px; max-width:100%; }
 .settings-pagination { justify-content:flex-end; margin-top:16px; }
 .load-error { margin-bottom:12px; }
 .full-width { width:100%; }
+.category-name { color: var(--erp-text); }
+.category-name.is-root { font-weight: 600; }
+.category-level-tag { margin-left: 8px; }
 </style>
